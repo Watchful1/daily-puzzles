@@ -1,0 +1,28 @@
+import '../../../../common/client/index.css';
+
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { TERN } from '../../../../common/shared/apps.ts';
+import { AppProvider } from '../../../../common/client/components/AppProvider.tsx';
+import { ErrorBoundary } from '../../../../common/client/components/ErrorBoundary.tsx';
+import { PaletteProvider } from '../../../../common/client/components/PaletteProvider.tsx';
+import { GameApp } from '../../../../common/client/components/GameApp.tsx';
+import { KitContext } from '../../../../common/client/kit.ts';
+import { TERN_KIT } from './kit.tsx';
+
+const container = document.getElementById('root');
+if (container === null) throw new Error('Missing #root element');
+
+createRoot(container).render(
+  <StrictMode>
+    <ErrorBoundary>
+      <AppProvider app={TERN}>
+        <KitContext value={TERN_KIT}>
+          <PaletteProvider>
+            <GameApp />
+          </PaletteProvider>
+        </KitContext>
+      </AppProvider>
+    </ErrorBoundary>
+  </StrictMode>
+);

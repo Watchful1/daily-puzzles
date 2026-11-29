@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bold concepts 5</title>
+<style>
+  :root { --ink:#22232b; --muted:#6b6e7b; --line:#e3e1da; --page:#f6f4ee; --panel:#fffdf8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:24px 16px 60px; }
+  h1 { font-size:26px; margin:0 0 6px; }
+  h3 { font-size:20px; margin:30px 0 4px; }
+  .lede { color:var(--muted); margin:0 0 14px; max-width:80ch; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(480px, 1fr)); gap:18px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  h2 { font-size:18px; margin:0; display:flex; gap:10px; align-items:baseline; }
+  h2 .num { color:var(--muted); font-weight:700; }
+  .attrs { margin:6px 0 4px; color:var(--muted); font-size:13px; }
+  .hook { margin:0 0 12px; font-size:13px; }
+  .scene { display:flex; justify-content:center; }
+  .scene svg { display:block; width:100%; max-width:480px; height:auto; border-radius:12px; }
+  @media (max-width:520px) { .grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Bold concepts, round 5</h1>
+  <p class="lede">The coloured-ground quilt refined three ways, and the butterfly rebuilt with wing markings in place of symbols. All show the same puzzle.</p>
+  <h3>Quilt, coloured ground</h3>
+  <p class="lede">In all three the whole patch takes the colour and the bands are always cream, so colour and the number of bands read first.</p>
+  <div class="grid" id="quilt"></div>
+  <h3>Butterfly</h3>
+  <p class="lede">Four wings of three cells each. Items 1 to 6 are the right wings and 7 to 12 the left; two found terns are outlined, and the body's lamps count the terns found.</p>
+  <div class="grid" id="fly"></div>
+</main>
+<script>
+const BOARD = [[0,1,2,1],[0,0,0,2],[2,2,1,2],[1,2,0,1],[2,2,1,1],[0,2,2,0],[1,0,0,0],[1,1,2,2],[2,1,0,2],[2,0,2,0],[1,1,1,0],[0,0,1,1]];
+const TERNS = [];
+for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) for (let k = j + 1; k < 12; k++)
+  if ([0,1,2,3].every(p => (BOARD[i][p] + BOARD[j][p] + BOARD[k][p]) % 3 === 0)) TERNS.push([i, j, k]);
+let n = 0;
+const uid = () => 'v' + (n++);
+const clip = (shape, inner) => { const id = uid(); return `<clipPath id="${id}">${shape}</clipPath><g clip-path="url(#${id})">${inner}</g>`; };
+const card = c => `<section><h2><span class="num">${c.id}</span>${c.name}</h2><div class="attrs">${c.attrs}</div><p class="hook">${c.hook}</p><div class="scene">${c.svg}</div></section>`;
+
+// ---- Quilt ----
+const P = 110, CREAM = '#f7efe0', QCOLS = ['#c8463a', '#2a7f8c', '#e0a22a'];
+function quiltOf(patch) {
+  let s = `<rect width="440" height="330" fill="${CREAM}"/>`;
+  BOARD.forEach((it, i) => {
+    const px = (i % 4) * P, py = Math.floor(i / 4) * P;
+    s += clip(`<rect x="${px}" y="${py}" width="${P}" height="${P}"/>`, patch(it, px, py, px + P / 2, py + P / 2));
+  });
+  // Seams between patches.
+  for (let k = 1; k < 4; k++) s += `<path d="M${k * P} 0V330" stroke="${CREAM}" stroke-width="4"/>`;
+  for (let k = 1; k < 3; k++) s += `<path d="M0 ${k * P}H440" stroke="${CREAM}" stroke-width="4"/>`;
+  return `<svg viewBox="0 0 440 330">${s}</svg>`;
+}
+const ground = (px, py, col) => `<rect x="${px}" y="${py}" width="${P}" height="${P}" fill="${col}"/>`;
+const turn = (a, cx, cy, inner) => `<g transform="rotate(${[0, 90, 45][a]} ${cx} ${cy})">${inner}</g>`;
+// QA: band style replaces fill: solid, stitched (dashed) or double.
+const qa = ([a, b, c, d], px, py, cx, cy) => {
+  let bands = '';
+  for (let k = 0; k <= c; k++) {
+    const y = cy + (k - c / 2) * 28;
+    if (d === 0) bands += `<rect x="${cx - 90}" y="${y - 8}" width="180" height="16" fill="${CREAM}"/>`;
+    if (d === 1) bands += `<path d="M${cx - 90} ${y}H${cx + 90}" stroke="${CREAM}" stroke-width="12" stroke-dasharray="11 8"/>`;
+    if (d === 2) bands += `<rect x="${cx - 90}" y="${y - 9}" width="180" height="5" fill="${CREAM}"/><rect x="${cx - 90}" y="${y + 4}" width="180" height="5" fill="${CREAM}"/>`;
+  }
+  return ground(px, py, QCOLS[b]) + turn(a, cx, cy, bands);
+};
+// QB: the patch's border replaces fill: none, a cream inner frame, or a dark stitched frame.
+const qb = ([a, b, c, d], px, py, cx, cy) => {
+  let bands = '';
+  for (let k = 0; k <= c; k++) bands += `<rect x="${cx - 90}" y="${cy + (k - c / 2) * 24 - 7}" width="180" height="14" fill="${CREAM}"/>`;
+  let s = ground(px, py, QCOLS[b]) + clip(`<rect x="${px + 18}" y="${py + 18}" width="${P - 36}" height="${P - 36}"/>`, turn(a, cx, cy, bands));
+  if (d === 1) s += `<rect x="${px + 10}" y="${py + 10}" width="${P - 20}" height="${P - 20}" fill="none" stroke="${CREAM}" stroke-width="5"/>`;
+  if (d === 2) s += `<rect x="${px + 10}" y="${py + 10}" width="${P - 20}" height="${P - 20}" fill="none" stroke="#2b2b33" stroke-width="4" stroke-dasharray="7 6"/>`;
+  return s;
+};
+// QC: the line's shape replaces direction: straight, zigzag or wave; its weight replaces fill.
+const qc = ([a, b, c, d], px, py, cx, cy) => {
+  let s = ground(px, py, QCOLS[b]);
+  for (let k = 0; k <= c; k++) {
+    const y = cy + (k - c / 2) * 30;
+    const path = [
+      `M${px - 5} ${y}H${px + P + 5}`,
+      `M${px - 5} ${y + 9}` + Array.from({ length: 7 }, (_, q) => `L${px + q * 20 + 5} ${y + (q % 2 ? 9 : -9)}`).join(''),
+      `M${px - 10} ${y}` + Array.from({ length: 4 }, (_, q) => `q10 ${q % 2 ? 14 : -14} 20 0t20 0`).join(''),
+    ][a];
+    const paint = [`stroke-width="12"`, `stroke-width="4.5"`, `stroke-width="10" stroke-dasharray="1 13" stroke-linecap="round"`][d];
+    s += `<path d="${path}" fill="none" stroke="${CREAM}" ${paint} stroke-linejoin="round"/>`;
+  }
+  return s;
+};
+
+// ---- Butterfly ----
+const DARK = '#2a1a14', PALE = '#fff3d6', WCOLS = ['#2f8fe0', '#1fb5a3', '#f08a2b'];
+const at = (b, ang, r) => { const t = ang * Math.PI / 180; return [b[0] + r * Math.cos(t), b[1] + r * Math.sin(t)]; };
+const outer = (R, u) => R + 9 * Math.sin(Math.PI * u);
+// The part of a cell between two fractions of its length; 0 means the inner edge near the body.
+function region(b, a0, a1, R, f0, f1) {
+  const pts = [], N = 8, rIn = 24;
+  for (let i = 0; i <= N; i++) { const u = i / N; pts.push(at(b, a0 + (a1 - a0) * u, outer(R, u) * f1)); }
+  for (let i = N; i >= 0; i--) { const u = i / N; pts.push(at(b, a0 + (a1 - a0) * u, f0 === 0 ? rIn : outer(R, u) * f0)); }
+  return pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ');
+}
+const WINGS = [
+  { base: [256, 196], cells: [[-84, -60, 184], [-60, -36, 180], [-36, -12, 158]] },
+  { base: [256, 210], cells: [[4, 28, 148], [28, 52, 148], [52, 76, 132]] },
+];
+function margin(b, a0, a1, R, style) {
+  let s = `<polygon points="${region(b, a0, a1, R, 0.83, 1)}" fill="${DARK}"/>`;
+  if (style === 1) for (const u of [0.2, 0.4, 0.6, 0.8]) { const [x, y] = at(b, a0 + (a1 - a0) * u, outer(R, u) * 0.915); s += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.2" fill="${PALE}"/>`; }
+  if (style === 2) for (const u of [0.14, 0.32, 0.5, 0.68, 0.86]) { const p = at(b, a0 + (a1 - a0) * u, outer(R, u) * 0.855), q = at(b, a0 + (a1 - a0) * u, outer(R, u) * 0.975); s += `<path d="M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}" stroke="${PALE}" stroke-width="6.5"/>`; }
+  return s;
+}
+function butterfly(cellArt) {
+  let right = '', left = '';
+  const found = new Map();
+  TERNS.slice(0, 2).forEach((t, q) => t.forEach(i => found.set(i, (found.get(i) || []).concat(q))));
+  const rims = ['#ffffff', '#ffe14d'];
+  for (let side = 0; side < 2; side++) {
+    let s = '';
+    WINGS.forEach((w, wi) => w.cells.forEach(([a0, a1, R], k) => {
+      const i = side * 6 + wi * 3 + k, it = BOARD[i];
+      s += `<polygon points="${region(w.base, a0, a1, R, 0, 1)}" fill="${WCOLS[it[1]]}"/>` + cellArt(it, w.base, a0, a1, R);
+      s += `<polygon points="${region(w.base, a0, a1, R, 0, 1)}" fill="none" stroke="${DARK}" stroke-width="5" stroke-linejoin="round"/>`;
+      (found.get(i) || []).forEach((q, z) => { s += `<polygon points="${region(w.base, a0 + 2.2 + z * 2, a1 - 2.2 - z * 2, R - 9 - z * 8, 0, 1)}" fill="none" stroke="${rims[q]}" stroke-width="2.6" stroke-linejoin="round" opacity=".95"/>`; });
+    }));
+    if (side === 0) right = s; else left = s;
+  }
+  let body = `<ellipse cx="240" cy="212" rx="12" ry="66" fill="${DARK}"/><circle cx="240" cy="140" r="12" fill="${DARK}"/><path d="M236 131q-8-26-26-34M244 131q8-26 26-34" fill="none" stroke="${DARK}" stroke-width="3" stroke-linecap="round"/>`;
+  for (let k = 0; k < 6; k++) body += `<circle cx="240" cy="${166 + k * 18}" r="5" fill="${k < 2 ? rims[k] : '#5b4a42'}"/>`;
+  return `<svg viewBox="0 0 480 372"><rect width="480" height="372" fill="#f3eee2"/>${right}<g transform="translate(480 0) scale(-1 1)">${left}</g>${body}</svg>`;
+}
+// B1: markings along each cell: their kind replaces shape, their number is the count, the margin replaces fill.
+const b1 = ([a, b, c, d], base, a0, a1, R) => {
+  let s = margin(base, a0, a1, R, d);
+  const am = (a0 + a1) / 2;
+  for (const f of [[0.56], [0.44, 0.68], [0.38, 0.55, 0.72]][c]) {
+    const r = R * f, [x, y] = at(base, am, r), z = Math.max(7, r * 0.1);
+    const g = `transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${am})"`;
+    s += [
+      `<g ${g}><circle r="${(z + 2.5).toFixed(1)}" fill="${DARK}"/><circle r="${(z * 0.55).toFixed(1)}" fill="${PALE}"/></g>`,
+      `<g ${g}><ellipse rx="${(z * 1.45).toFixed(1)}" ry="${(z * 0.5).toFixed(1)}" fill="${DARK}"/></g>`,
+      `<g ${g}><polyline points="${(-z * 0.7).toFixed(1)},${(-z).toFixed(1)} ${(z * 0.7).toFixed(1)},0 ${(-z * 0.7).toFixed(1)},${z.toFixed(1)}" fill="none" stroke="${DARK}" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/></g>`,
+    ][a];
+  }
+  return s;
+};
+// B2: no markings. Veins split the cell into lanes (the count), the margin replaces shape, the scales replace fill.
+const b2 = ([a, b, c, d], base, a0, a1, R) => {
+  let s = '';
+  if (d === 1) s += `<polygon points="${region(base, a0, a1, R, 0.5, 0.83)}" fill="#000" opacity=".28"/>`;
+  if (d === 2) for (const [u, f] of [[0.25, 0.4], [0.7, 0.45], [0.45, 0.58], [0.2, 0.68], [0.75, 0.7], [0.5, 0.76]]) { const [x, y] = at(base, a0 + (a1 - a0) * u, outer(R, u) * f); s += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6" fill="${PALE}"/>`; }
+  for (let k = 1; k <= c; k++) { const ang = a0 + (a1 - a0) * k / (c + 1), p = at(base, ang, 24), q = at(base, ang, R * 0.84); s += `<path d="M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}" stroke="${DARK}" stroke-width="3.2"/>`; }
+  return s + margin(base, a0, a1, R, a);
+};
+
+document.getElementById('quilt').innerHTML = [
+  { id: 'QA', name: 'Band style', attrs: 'band direction · colour · bands · solid, stitched or double', hook: 'The fill is carried by the band itself: a solid band, a dashed one, or a pair of thin ones.', svg: quiltOf(qa) },
+  { id: 'QB', name: 'Framed patches', attrs: 'band direction · colour · bands · no frame, cream frame or dark stitched frame', hook: 'The bands stay plain and the fill moves to a frame around the patch.', svg: quiltOf(qb) },
+  { id: 'QC', name: 'Line shape', attrs: 'straight, zigzag or wave · colour · lines · heavy, fine or dotted', hook: 'Every line runs the same way. Its shape replaces direction, borrowed from the stitches idea.', svg: quiltOf(qc) },
+].map(card).join('');
+document.getElementById('fly').innerHTML = [
+  { id: 'B1', name: 'Wing markings', attrs: 'eyespot, streak or chevron · scale colour · markings · plain, dotted or barred margin', hook: 'Each cell carries one to three markings running out from the body, and its dark margin is plain, dotted or barred like the edge of a real wing.', svg: butterfly(b1) },
+  { id: 'B2', name: 'Veins and scales', attrs: 'plain, dotted or barred margin · scale colour · lanes between veins · even, shaded or speckled scales', hook: 'No markings at all: veins split each cell into one, two or three lanes, and the scales are even, shaded towards the edge, or speckled.', svg: butterfly(b2) },
+].map(card).join('');
+</script>
+</body>
+</html>

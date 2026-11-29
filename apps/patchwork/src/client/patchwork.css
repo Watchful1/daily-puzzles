@@ -1,0 +1,259 @@
+/* The Patchwork board: loose patches on a cutting mat, and the quilt they are sewn into. */
+
+.sewing-table {
+  position: relative;
+  flex: none;
+  border-radius: 10px;
+  background-color: #2e6b5c;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.13) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.13) 1px, transparent 1px);
+  background-size: 16px 16px;
+  box-shadow:
+    inset 0 0 0 2px rgba(0, 0, 0, 0.28),
+    inset 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+/* A patch lies on the mat slightly askew; its angle is set inline. */
+.patch-btn {
+  position: absolute;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: #f8f0e0;
+  cursor: pointer;
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.35),
+    0 3px 6px rgba(0, 0, 0, 0.3);
+  transition:
+    transform 0.12s ease-out,
+    box-shadow 0.12s ease-out;
+}
+
+.patch-btn svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.patch-btn[data-flash='true'] {
+  box-shadow: 0 0 0 4px var(--ok);
+  animation: tern-pop 0.7s ease-out;
+}
+
+/*
+ * Picked up: the patch straightens, lifts and gets a dark-then-yellow double ring, which shows
+ * on the green mat in light and dark mode. Declared after the flash rule so a patch that is
+ * both selected and flashing still looks selected.
+ */
+.patch-btn[data-selected='true'],
+.patch-btn[data-selected='true'][data-flash='true'] {
+  z-index: 1;
+  transform: translateY(-5px) scale(1.06);
+  box-shadow:
+    0 0 0 3px #16171c,
+    0 0 0 8px #ffbf1f,
+    0 12px 16px 2px rgba(0, 0, 0, 0.45);
+  animation: none;
+}
+
+.patch-btn[data-selected='true'] svg > rect:nth-of-type(1) {
+  fill: #fffbe6;
+}
+
+.patch-btn[data-shake='true'] {
+  box-shadow: 0 0 0 4px var(--bad);
+  animation: tern-shake 0.5s ease-in-out;
+}
+
+/* A row guessed again: its patches nod in a yellow ring, and the row pulses where it is sewn in. */
+.patch-btn[data-repeat='true'] {
+  box-shadow:
+    0 0 0 4px #ffbf1f,
+    0 3px 6px rgba(0, 0, 0, 0.3);
+  animation: tern-nod 0.6s ease-in-out;
+}
+
+.quilt-row[data-repeat='true'] {
+  position: relative;
+  z-index: 1;
+  outline: 3px solid #ffbf1f;
+  animation: quilt-row-pulse 0.8s ease-in-out;
+}
+
+@keyframes quilt-row-pulse {
+  0%,
+  50%,
+  100% {
+    transform: scale(1);
+  }
+  25%,
+  75% {
+    transform: scale(1.1);
+  }
+}
+
+.patch-btn:focus-visible {
+  outline: 3px dashed #ffffff;
+  outline-offset: 3px;
+}
+
+.patch-btn[data-selected='true']:focus-visible {
+  outline-offset: 10px;
+}
+
+/* The quilt: a binding round the blocks, with a line of stitches just inside its edge. */
+.quilt {
+  position: relative;
+  display: grid;
+  margin: 0;
+  list-style: none;
+  border-radius: 5px;
+  background: #55789c;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.quilt::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border: 1px dashed rgba(248, 240, 224, 0.75);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.quilt-row {
+  display: flex;
+}
+
+/* A block sewn in: stitches run just inside its seams. */
+.quilt-block {
+  position: relative;
+  background: #f8f0e0;
+}
+
+.quilt-block::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border: 1px dashed rgba(70, 50, 30, 0.4);
+  pointer-events: none;
+}
+
+.quilt-block svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* A block not sewn yet: bare backing cloth with the seam chalked on. */
+.quilt-gap {
+  background: #e9dfc8;
+  outline: 1px dashed #b3a583;
+  outline-offset: -3px;
+}
+
+/*
+ * The results card as a quilt label: cream cloth inside a blue binding with a line of stitches.
+ * The cloth is light in both colour schemes, so the card carries its own text colours.
+ */
+[data-part='result-card'] {
+  --ink: #2b2118;
+  --muted: #6a5c48;
+  --ok: #127a52;
+  --bad: #c42b24;
+  position: relative;
+  border: 6px solid #55789c;
+  border-radius: 10px;
+  background-color: #f8f0e0;
+  background-image:
+    linear-gradient(rgba(120, 90, 50, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120, 90, 50, 0.06) 1px, transparent 1px);
+  background-size: 4px 4px;
+  color: var(--ink);
+}
+
+[data-part='result-card']::before,
+[data-part='result-card']::after {
+  content: '';
+  position: absolute;
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+/* Stitches along the binding, and a second line just inside the cloth. */
+[data-part='result-card']::before {
+  inset: -4px;
+  border: 1px dashed rgba(248, 240, 224, 0.75);
+}
+
+[data-part='result-card']::after {
+  inset: 4px;
+  border: 1px dashed rgba(70, 50, 30, 0.35);
+}
+
+/* The record on the results screen: the finished quilt on the mat, a time tag beside each row. */
+.record-mat {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  background-color: #2e6b5c;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.13) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.13) 1px, transparent 1px);
+  background-size: 16px 16px;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+.record-tags {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record-tags li {
+  display: flex;
+  align-items: center;
+}
+
+/* A cloth tag with a stitched edge and a notch of thread towards its row. */
+.record-tag {
+  width: 100%;
+  padding: 3px 0;
+  border-radius: 3px;
+  background: #f8f0e0;
+  outline: 1px dashed rgba(70, 50, 30, 0.45);
+  outline-offset: -3px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  color: #2b2118;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .patch-btn {
+    transition: none;
+  }
+  .patch-btn[data-repeat='true'],
+  .quilt-row[data-repeat='true'] {
+    animation: none;
+  }
+  .patch-btn[data-selected='true'],
+  .patch-btn[data-selected='true'][data-flash='true'] {
+    transform: none;
+  }
+  .patch-btn[data-shake='true'] {
+    animation: tern-ring-pulse 0.5s steps(2, end);
+  }
+  .patch-btn[data-flash='true'] {
+    animation: none;
+  }
+}

@@ -1,0 +1,170 @@
+import { useId } from 'react';
+import type { ReactNode } from 'react';
+import type { Card, Trit } from '../../../../common/shared/cards.ts';
+
+/** The ground every patch is cut from, in light and dark mode alike. */
+export const PATCH_GROUND = '#f8f0e0';
+
+/** The fabric colours, and the lighter tint each print mixes in. */
+const COLOURS = ['#c8463a', '#2a7f8c', '#e0a22a'] as const;
+const TINTS = ['#e2a495', '#9bbdba', '#edcd8e'] as const;
+
+const CENTRE = 50;
+/** Half the width of the outermost shape, on the 100 x 100 viewBox. */
+const RADIUS = 45;
+
+type ShapeProps = { shape: Trit; radius: number; fill: string; stroke: string };
+
+/** A diamond, a square or an octagon centred on the block. */
+const Shape = ({ shape, radius, fill, stroke }: ShapeProps) => {
+  const paint = {
+    fill,
+    stroke,
+    strokeWidth: 1.4,
+    strokeLinejoin: 'round',
+  } as const;
+  if (shape === 0) {
+    return (
+      <polygon
+        points={`${CENTRE},${CENTRE - radius} ${CENTRE + radius},${CENTRE} ${CENTRE},${CENTRE + radius} ${CENTRE - radius},${CENTRE}`}
+        {...paint}
+      />
+    );
+  }
+  if (shape === 1) {
+    const half = radius * 0.84;
+    return (
+      <rect
+        x={CENTRE - half}
+        y={CENTRE - half}
+        width={2 * half}
+        height={2 * half}
+        {...paint}
+      />
+    );
+  }
+  const points = Array.from({ length: 8 }, (_, corner) => {
+    const angle = ((22.5 + 45 * corner) * Math.PI) / 180;
+    const x = CENTRE + radius * 0.95 * Math.cos(angle);
+    const y = CENTRE + radius * 0.95 * Math.sin(angle);
+    return `${x.toFixed(2)},${y.toFixed(2)}`;
+  });
+  return <polygon points={points.join(' ')} {...paint} />;
+};
+
+const SCALE_SIZE = 22;
+/** Clamshell scales, lowest row first so each row overlaps the one below it. */
+const SCALES: readonly (readonly [x: number, y: number, light: boolean])[] = [
+  [0, 22, false],
+  [22, 22, false],
+  [11, 11, true],
+  [0, 0, false],
+  [22, 0, false],
+  [11, -11, true],
+];
+
+const GINGHAM_SIZE = 18;
+
+const THREAD = 2.3;
+const HOUNDSTOOTH_SIZE = 8 * THREAD;
+/** The light threads of a houndstooth: a 2/2 twill of four light and four coloured threads. */
+const HOUNDSTOOTH_CELLS: readonly (readonly [x: number, y: number])[] =
+  Array.from({ length: 64 }, (_, i): [number, number] => [
+    i % 8,
+    Math.floor(i / 8),
+  ]).filter(([x, y]) => ((((x - y) % 4) + 4) % 4 < 2 ? x < 4 : y < 4));
+
+type FabricProps = { id: string; fabric: Trit; colour: string; tint: string };
+
+/** The print a patch is cut from: clamshell, gingham or houndstooth. */
+const Fabric = ({ id, fabric, colour, tint }: FabricProps) => {
+  let size: number;
+  let print: ReactNode;
+  if (fabric === 0) {
+    size = SCALE_SIZE;
+    print = SCALES.map(([x, y, light]) => (
+      <circle
+        key={`${x},${y}`}
+        cx={x}
+        cy={y}
+        r={SCALE_SIZE / 2}
+        fill={light ? tint : colour}
+        stroke={PATCH_GROUND}
+        strokeWidth="1.7"
+      />
+    ));
+  } else if (fabric === 1) {
+    size = GINGHAM_SIZE;
+    print = (
+      <g fill={PATCH_GROUND} opacity="0.5">
+        <rect width={GINGHAM_SIZE / 2} height={GINGHAM_SIZE} />
+        <rect width={GINGHAM_SIZE} height={GINGHAM_SIZE / 2} />
+      </g>
+    );
+  } else {
+    size = HOUNDSTOOTH_SIZE;
+    print = (
+      <g fill={PATCH_GROUND} opacity="0.6">
+        {HOUNDSTOOTH_CELLS.map(([x, y]) => (
+          <rect
+            key={`${x},${y}`}
+            x={x * THREAD - 0.05}
+            y={y * THREAD - 0.05}
+            width={THREAD + 0.1}
+            height={THREAD + 0.1}
+          />
+        ))}
+      </g>
+    );
+  }
+  return (
+    <pattern id={id} width={size} height={size} patternUnits="userSpaceOnUse">
+      <rect width={size} height={size} fill={colour} />
+      {print}
+    </pattern>
+  );
+};
+
+type QuiltBlockProps = {
+  card: Card;
+  className?: string;
+  /** What a screen reader says for the patch. Without it the patch is hidden from them. */
+  label?: string | undefined;
+};
+
+/**
+ * One quilt patch as an SVG on a 100 x 100 viewBox. The card's shape is the patch's shape, its
+ * colour the fabric's colour, its count the layers (solid, open, or open with a filled centre)
+ * and its fill the print.
+ */
+export const QuiltBlock = ({ card, className, label }: QuiltBlockProps) => {
+  const fabricId = `fabric-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
+  const colour = COLOURS[card.colour];
+  const fabric = `url(#${fabricId})`;
+  const piece = (radius: number, fill: string) => (
+    <Shape shape={card.shape} radius={radius} fill={fill} stroke={colour} />
+  );
+  return (
+    <svg
+      viewBox="0 0 100 100"
+      className={className}
+      aria-hidden={label === undefined ? true : undefined}
+      role={label === undefined ? undefined : 'img'}
+      aria-label={label}
+    >
+      <defs>
+        <Fabric
+          id={fabricId}
+          fabric={card.fill}
+          colour={colour}
+          tint={TINTS[card.colour]}
+        />
+      </defs>
+      <rect width="100" height="100" fill={PATCH_GROUND} />
+      {piece(RADIUS, fabric)}
+      {card.count === 1 && piece(RADIUS * 0.52, PATCH_GROUND)}
+      {card.count === 2 && piece(RADIUS * 0.62, PATCH_GROUND)}
+      {card.count === 2 && piece(RADIUS * 0.34, fabric)}
+    </svg>
+  );
+};

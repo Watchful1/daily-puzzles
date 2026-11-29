@@ -1,0 +1,61 @@
+// Redis key layout. All values are strings; hashes hold string fields.
+//
+//   tern:meta                      hash    counter       last puzzle number handed out
+//                                          latestNumber  number of the most recently posted puzzle
+//   tern:dates                     hash    puzzle number -> puzzle date, for every claimed puzzle
+//   tern:puzzle:<date>             hash    number        puzzle number for this puzzle date
+//                                          claimedAt     ms epoch while a post is being created
+//                                          claimToken    unique to the call that wrote claimedAt
+//                                          postId        Reddit post id once the post exists
+//                                          stickyCommentId  the app's pinned comment, if any
+//                                          stickyClaimedAt, stickyClaimToken
+//                                                        same as claimedAt/claimToken, for adding
+//                                                        the pinned comment
+//   tern:post:<postId>             string  the puzzle date (fallback when postData is missing)
+//   tern:attempt:<date>:<userId>   hash    startedAt     ms epoch of the ranked attempt's start
+//                                          found         JSON array of terns, in found order
+//                                          foundAtMs     JSON array of split times in ms from
+//                                                        startedAt, parallel to found (null where
+//                                                        unknown); display only, never ranked
+//                                          timeMs        set once, when the sixth tern is found
+//                                          newBest       "1" if the completion set the best time
+//                                          shared        "1" once the time has been commented
+//   tern:lb:<date>                 zset    member = userId,
+//                                          score = timeMs + finishOrder / 1e6 (lower is better;
+//                                          finishOrder is the number of players already on that
+//                                          leaderboard, so an earlier finisher ranks ahead on
+//                                          equal times)
+//   tern:names                     hash    userId -> username, written when a player finishes
+//   tern:avatars                   hash    userId -> snoovatar image URL, written (and refreshed) when
+//                                          a player finishes; no field for players without one
+//   tern:ids                     hash    lower-case username -> userId, written with tern:names
+//   tern:joined                    hash    userId -> "1" once the player joined the subreddit
+//                                          through the app (Reddit cannot be asked)
+//   tern:chal:<date>:by:<userId>   hash    lower-case challenged username -> JSON challenge
+//                                          record, for the challenges this player sent
+//   tern:chal:<date>:to:<lowerName> hash   challenger userId -> the same JSON record, for the
+//                                          challenges sent to this username
+//   tern:stats:<userId>            hash    played, bestTimeMs, streak, bestStreak,
+//                                          lastStreakNumber (last puzzle that counted to the streak)
+//
+// Dates are puzzle dates (see puzzleDateAt in src/shared/puzzle.ts), as YYYY-MM-DD.
+// User ids are Reddit account ids such as t2_abc.
+
+export const metaKey = 'tern:meta';
+export const datesKey = 'tern:dates';
+export const namesKey = 'tern:names';
+export const puzzleKey = (date: string): string => `tern:puzzle:${date}`;
+export const postKey = (postId: string): string => `tern:post:${postId}`;
+export const attemptKey = (date: string, userId: string): string =>
+  `tern:attempt:${date}:${userId}`;
+export const leaderboardKey = (date: string): string => `tern:lb:${date}`;
+export const statsKey = (userId: string): string => `tern:stats:${userId}`;
+export const nameIdsKey = 'tern:ids';
+export const avatarsKey = 'tern:avatars';
+export const joinedKey = 'tern:joined';
+export const challengesByKey = (date: string, challengerId: string): string =>
+  `tern:chal:${date}:by:${challengerId}`;
+export const challengesToKey = (
+  date: string,
+  challengedLower: string
+): string => `tern:chal:${date}:to:${challengedLower}`;

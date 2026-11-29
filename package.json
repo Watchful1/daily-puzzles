@@ -1,0 +1,57 @@
+{
+  "private": true,
+  "name": "daily-puzzles",
+  "version": "0.0.0",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "build": "npm run build:tern && npm run build:patchwork",
+    "build:tern": "npm --prefix apps/tern run build",
+    "build:patchwork": "npm --prefix apps/patchwork run build",
+    "deploy:tern": "npm run check && npm --prefix apps/tern run upload",
+    "deploy:patchwork": "npm run check && npm --prefix apps/patchwork run upload",
+    "dev:tern": "npm --prefix apps/tern run dev",
+    "dev:patchwork": "npm --prefix apps/patchwork run dev",
+    "dev:local": "node --experimental-strip-types --no-warnings=ExperimentalWarning tools/local/server.ts",
+    "launch:tern": "npm run deploy:tern && npm --prefix apps/tern run publish",
+    "launch:patchwork": "npm run deploy:patchwork && npm --prefix apps/patchwork run publish",
+    "check": "npm run test:types && npm run lint && npm run test:unit",
+    "lint": "eslint \"common/**/*.{ts,tsx}\" \"apps/*/src/**/*.{ts,tsx}\" \"tools/local/**/*.ts\"",
+    "login": "devvit login",
+    "prettier": "prettier --write .",
+    "test:types": "tsc --build",
+    "test:unit": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test \"common/**/*.test.ts\" \"apps/**/*.test.ts\"",
+    "dev:local:patchwork": "node --experimental-strip-types --no-warnings=ExperimentalWarning tools/local/server.ts patchwork 5174"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "dependencies": {
+    "@devvit/analytics": "0.15.4",
+    "@devvit/web": "0.15.4",
+    "@hono/node-server": "2.1.6",
+    "devvit": "0.15.4",
+    "express": "5.3.0",
+    "hono": "4.13.17",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@devvit/start": "0.15.4",
+    "@eslint/js": "10.0.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "^24.13.3",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "eslint": "10.14.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-react-refresh": "0.5.7",
+    "globals": "17.14.0",
+    "prettier": "3.9.10",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.2",
+    "vite": "8.3.7"
+  }
+}

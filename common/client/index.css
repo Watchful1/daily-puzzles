@@ -1,0 +1,595 @@
+@import 'tailwindcss';
+
+/* The app that imports this file builds from its own folder, so name every folder with class names. */
+@source './';
+@source '../../apps';
+
+:root {
+  color-scheme: light dark;
+  --page: #f6f4ee;
+  --panel: #fffdf8;
+  --ink: #22232b;
+  --muted: #5f6270;
+  --line: #e3e1da;
+  --slot: #b3b0a4;
+  --accent: #0b6e75;
+  --accent-ink: #ffffff;
+  /* Selection is neutral ink on warm grey, so it can never be mistaken for a card colour. */
+  --select: #16171c;
+  --select-gap: #fffdf8;
+  --select-face: #e3dfd3;
+  --ok: #127a52;
+  --bad: #c42b24;
+  /* Tints of the triangles the Wheel look draws for the terns found, one per tern. */
+  --tri-0: #22232b;
+  --tri-1: #7a6a55;
+  --tri-2: #4a5a6a;
+  --tri-3: #8c8f99;
+  --tri-4: #5e4b3c;
+  --tri-5: #6f7d70;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #18181b;
+    --panel: #242428;
+    --ink: #f0ede4;
+    --muted: #a8a79f;
+    --line: #3b3b41;
+    --slot: #6f6f79;
+    --select: #ffffff;
+    --select-gap: #18181b;
+    --ok: #4cc38a;
+    --bad: #ff6b61;
+    --tri-0: #ffffff;
+    --tri-1: #d9c7a8;
+    --tri-2: #b8c7d9;
+    --tri-3: #c4c7d0;
+    --tri-4: #e6d3c0;
+    --tri-5: #bcd0bd;
+  }
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-slot: var(--slot);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-ok: var(--ok);
+  --color-bad: var(--bad);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font: inherit;
+  touch-action: manipulation;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--select);
+  outline-offset: 2px;
+}
+
+/* Cards */
+
+.card-btn {
+  display: block;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: #fffdf8;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition:
+    transform 0.12s ease-out,
+    box-shadow 0.12s ease-out;
+}
+
+.card-btn svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.card-btn[data-flash='true'] {
+  box-shadow: 0 0 0 4px var(--ok);
+  animation: tern-pop 0.7s ease-out;
+}
+
+/*
+ * Selected: a double ring (a light gap, then a thick ring in the selection colour), a lift with
+ * a deeper shadow, and a tinted face. It is declared after the flash rule so a card that is both
+ * selected and flashing still looks selected.
+ */
+.card-btn[data-selected='true'],
+.card-btn[data-selected='true'][data-flash='true'] {
+  transform: translateY(-4px);
+  border-color: var(--select);
+  box-shadow:
+    0 0 0 2px var(--select-gap),
+    0 0 0 6px var(--select),
+    0 12px 16px 2px rgba(0, 0, 0, 0.35);
+  animation: none;
+}
+
+.card-btn[data-selected='true'] svg > rect:nth-of-type(1) {
+  fill: var(--select-face);
+}
+
+.card-btn[data-shake='true'] {
+  box-shadow: 0 0 0 4px var(--bad);
+  animation: tern-shake 0.5s ease-in-out;
+}
+
+/* A match guessed again: its cards nod in a neutral ring, where a wrong guess shakes in red. */
+.card-btn[data-repeat='true'] {
+  box-shadow: 0 0 0 4px var(--muted);
+  animation: tern-nod 0.6s ease-in-out;
+}
+
+/* Focus is a dashed outline in the text colour, kept clear of the selection ring. */
+.card-btn:focus-visible {
+  outline: 3px dashed var(--ink);
+  outline-offset: 3px;
+}
+
+.card-btn[data-selected='true']:focus-visible {
+  outline-offset: 9px;
+}
+
+/* Two side-to-side swings; the animation length matches SHAKE_MS in logic/gameState.ts. */
+@keyframes tern-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-7px);
+  }
+  40%,
+  80% {
+    transform: translateX(7px);
+  }
+}
+
+/* Two small hops. */
+@keyframes tern-nod {
+  0%,
+  50%,
+  100% {
+    transform: translateY(0);
+  }
+  25%,
+  75% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes tern-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.07);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes tern-ring-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px var(--bad);
+  }
+  50% {
+    box-shadow: 0 0 0 7px var(--bad);
+  }
+}
+
+@keyframes tern-slot-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.slot-in {
+  animation: tern-slot-in 0.3s ease-out;
+}
+
+/* No movement for people who ask for less: a pulsing ring replaces the shake and pop. */
+@media (prefers-reduced-motion: reduce) {
+  .card-btn,
+  .node-btn {
+    transition: none;
+  }
+  .card-btn[data-selected='true'],
+  .card-btn[data-selected='true'][data-flash='true'],
+  .node-btn[data-selected='true'],
+  .node-btn[data-selected='true'][data-flash='true'] {
+    transform: none;
+  }
+  .card-btn[data-shake='true'],
+  .node-btn[data-shake='true'] {
+    animation: tern-ring-pulse 0.5s steps(2, end);
+  }
+  .card-btn[data-repeat='true'] {
+    animation: none;
+  }
+  .card-btn[data-flash='true'],
+  .node-btn[data-flash='true'] {
+    animation: none;
+  }
+  .slot-in {
+    animation: none;
+  }
+}
+
+/* Wheel: round nodes, and the triangles drawn between them for the terns found */
+
+.node-btn {
+  display: block;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  overflow: hidden;
+  background: #fffdf8;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition:
+    transform 0.12s ease-out,
+    box-shadow 0.12s ease-out;
+}
+
+.node-btn svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.node-btn[data-flash='true'] {
+  box-shadow: 0 0 0 3px var(--ok);
+  animation: tern-pop 0.7s ease-out;
+}
+
+/* Selected: the same double ring, lift and tinted face as a card, kept after the flash rule. */
+.node-btn[data-selected='true'],
+.node-btn[data-selected='true'][data-flash='true'] {
+  transform: translateY(-3px);
+  border-color: var(--select);
+  box-shadow:
+    0 0 0 2px var(--select-gap),
+    0 0 0 5px var(--select),
+    0 8px 10px 1px rgba(0, 0, 0, 0.35);
+  animation: none;
+}
+
+.node-btn[data-selected='true'] svg > rect:nth-of-type(1) {
+  fill: var(--select-face);
+}
+
+.node-btn[data-shake='true'] {
+  box-shadow: 0 0 0 3px var(--bad);
+  animation: tern-shake 0.5s ease-in-out;
+}
+
+/* Focus is a dashed outline in the text colour, kept clear of the selection ring. */
+.node-btn:focus-visible {
+  outline: 3px dashed var(--ink);
+  outline-offset: 3px;
+}
+
+.node-btn[data-selected='true']:focus-visible {
+  outline-offset: 8px;
+}
+
+/* The timer and the count keep their legibility where a triangle runs behind them. */
+.wheel-centre {
+  text-shadow:
+    0 0 6px var(--page),
+    0 0 2px var(--page);
+}
+
+/* A new triangle glows in, a repeated guess pulses its triangle, a wrong guess shakes its own. */
+.tri-new {
+  animation: tri-draw 0.7s ease-out;
+}
+
+.tri-pulse {
+  animation: tri-pulse 0.5s ease-in-out 3;
+}
+
+.tri-shake {
+  animation: tern-shake 0.5s ease-in-out;
+}
+
+@keyframes tri-draw {
+  0% {
+    stroke-opacity: 0;
+    stroke-width: 6;
+    fill-opacity: 0.4;
+  }
+  100% {
+    stroke-opacity: 0.8;
+    stroke-width: 2;
+    fill-opacity: 0.06;
+  }
+}
+
+@keyframes tri-pulse {
+  0%,
+  100% {
+    stroke-width: 2;
+    stroke-opacity: 0.8;
+  }
+  50% {
+    stroke-width: 6;
+    stroke-opacity: 1;
+  }
+}
+
+@keyframes tri-blink {
+  0%,
+  100% {
+    stroke-width: 2;
+  }
+  50% {
+    stroke-width: 5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tri-new {
+    animation: none;
+  }
+  .tri-pulse {
+    animation: tri-blink 0.5s steps(2, end) 2;
+  }
+  .tri-shake {
+    animation: none;
+  }
+}
+
+/* Tutorial */
+
+.tut-card {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: #fffdf8;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  animation: tut-card-in 0.35s ease-out backwards;
+  transition:
+    transform 0.2s ease-out,
+    box-shadow 0.2s ease-out,
+    outline-color 0.2s ease-out;
+}
+
+.tut-card svg {
+  border-radius: 0.45rem;
+}
+
+.tut-card[data-round='true'],
+.tut-card[data-round='true'] svg {
+  border-radius: 50%;
+}
+
+.tut-card[data-mark='focus'] {
+  transform: translateY(-3px);
+  box-shadow: 0 0 0 3px var(--accent);
+}
+
+.tut-card[data-mark='agree'] {
+  transform: translateY(-3px);
+  box-shadow: 0 0 0 3px var(--ok);
+}
+
+.tut-card[data-mark='odd'] {
+  outline: 3px dashed var(--bad);
+  outline-offset: 2px;
+  transform: translateY(2px) scale(0.96);
+}
+
+.tut-card[data-mark='ok'] {
+  box-shadow: 0 0 0 4px var(--ok);
+  animation: tut-pop 0.6s ease-out;
+}
+
+.tut-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 9999px;
+  background: var(--ok);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 800;
+  animation: tut-pop 0.6s ease-out;
+}
+
+.tut-card[data-round='true'] .tut-badge {
+  top: 2px;
+  right: 2px;
+}
+
+.tut-chip {
+  display: inline-flex;
+  min-height: 1.5rem;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  background: var(--panel);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.15s ease-out;
+}
+
+.tut-chip[data-shown='true'] {
+  visibility: visible;
+  opacity: 1;
+}
+
+.tut-chip[data-mark='agree'] {
+  border-color: var(--ok);
+}
+
+.tut-chip[data-mark='odd'] {
+  border-color: var(--bad);
+  border-style: dashed;
+  color: var(--bad);
+}
+
+.tut-caption {
+  animation: tut-caption-in 0.25s ease-out;
+}
+
+.tut-caption[data-kind='verdict'][data-good='true'] {
+  color: var(--ok);
+  font-size: 1.1em;
+  animation: tut-pop 0.6s ease-out;
+}
+
+.tut-progress {
+  transition: width 0.08s linear;
+}
+
+.tut-paused {
+  position: absolute;
+  top: 0.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.1rem 0.6rem;
+  border-radius: 9999px;
+  background: var(--ink);
+  color: var(--panel);
+  font-size: 0.75rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+/* A scene dot: a small circle inside a button with a larger tap area. */
+.tut-dot {
+  display: block;
+  width: 1.5rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+}
+
+.tut-dot::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.7rem;
+  height: 0.7rem;
+  translate: -50% -50%;
+  border: 2px solid var(--ink);
+  border-radius: 9999px;
+}
+
+.tut-dot[data-current='true']::before {
+  background: var(--ink);
+}
+
+@keyframes tut-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes tut-caption-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes tut-pop {
+  0% {
+    transform: scale(0.85);
+  }
+  50% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Reduced motion: frames change with no movement, and the player steps through them by hand. */
+@media (prefers-reduced-motion: reduce) {
+  .tut-card,
+  .tut-card[data-mark='ok'],
+  .tut-badge,
+  .tut-caption,
+  .tut-caption[data-kind='verdict'][data-good='true'] {
+    animation: none;
+  }
+  .tut-card,
+  .tut-chip,
+  .tut-progress {
+    transition: none;
+  }
+  .tut-card[data-mark='focus'],
+  .tut-card[data-mark='agree'],
+  .tut-card[data-mark='odd'] {
+    transform: none;
+  }
+}

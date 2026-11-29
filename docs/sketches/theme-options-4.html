@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Theme options 4</title>
+<style>
+  :root { --ink:#22232b; --muted:#6b6e7b; --line:#e3e1da; --page:#f6f4ee; --panel:#fffdf8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  main { max-width:1400px; margin:0 auto; padding:28px 16px 60px; }
+  h1 { font-size:26px; margin:0 0 6px; }
+  h3 { font-size:20px; margin:34px 0 4px; }
+  .lede { color:var(--muted); margin:0 0 14px; max-width:75ch; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(400px, 1fr)); gap:18px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  h2 { font-size:18px; margin:0; display:flex; gap:10px; align-items:baseline; }
+  h2 .num { color:var(--muted); font-weight:700; }
+  .attrs { margin:6px 0 12px; color:var(--muted); font-size:13px; }
+  .cards { display:grid; grid-template-columns:repeat(4, 1fr); gap:7px; }
+  .card { border-radius:8px; border:1px solid var(--line); box-shadow:0 1px 2px rgba(0,0,0,.07); overflow:hidden; }
+  .card svg { display:block; width:100%; height:auto; }
+  @media (max-width:440px) { .grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Theme options, round 4</h1>
+  <p class="lede">Tall symbols that fill the card, all with the lightning bolt, in dark teal, yellow and tangerine. Every option shows the same 12-card board, a real puzzle with exactly six trios.</p>
+
+  <h3>Tall shape sets</h3>
+  <p class="lede">Shape, colour, count and fill (solid, outline, striped).</p>
+  <div class="grid" id="g1"></div>
+
+  <h3>Reference: the original</h3>
+  <p class="lede">An approximation of the original cards at the same size, for comparison only.</p>
+  <div class="grid" id="g2"></div>
+</main>
+<script>
+let n = 0;
+const uid = () => 'p' + (n++);
+const PAPER = '#fffdf8';
+const PAL = ['#0b6e75', '#f2b705', '#ff7a1a'];
+const K = 1.45, GAP = 42;
+
+// Every symbol is drawn in a box about 24 wide and 50 tall, centred on 0,0.
+const S = {
+  bolt: `<path d="M-2-25H11L3-5H12L-7 25-3 4H-12z"/>`,
+  drop: `<path d="M0-25C8-8 12 3 12 13a12 12 0 0 1-24 0c0-10 4-21 12-38z"/>`,
+  dropSlim: `<path d="M0-25C6-9 8.5 5 8.5 16a8.5 8.5 0 0 1-17 0c0-11 2.5-25 8.5-41z"/>`,
+  crystalSlim: `<path d="M0-25 8-13V13L0 25-8 13V-13z"/>`,
+  moon: `<path d="M7-25A19 25 0 0 0 7 25 9 25 0 0 1 7-25z"/>`,
+  hourglass: `<path d="M-11-25H11L3 0 11 25H-11L-3 0z"/>`,
+  arch: `<path d="M-11 25V-14a11 11 0 0 1 22 0V25z"/>`,
+  spike: `<path d="M0-25 12 25H-12z"/>`,
+  beam: `<path d="M-11-25H11V-16H4V16H11V25H-11V16H-4V-16H-11z"/>`,
+  sparkle: `<path d="M0-25C2-8 4-4 12 0 4 4 2 8 0 25-2 8-4 4-12 0-4-4-2-8 0-25z"/>`,
+  crystal: `<path d="M0-25 11-13V13L0 25-11 13V-13z"/>`,
+  flame: `<path d="M1-25C3-13 12-7 12 8A12 13 0 0 1-12 9C-12 1-8-3-6-9-4-5-2-4-1-8 0-14-1-20 1-25z"/>`,
+  leaf: `<path d="M0-25C15-10 15 10 0 25-15 10-15-10 0-25z"/>`,
+  arrow: `<path d="M0-25 12-8H5V25H-5V-8H-12z"/>`,
+  bar: `<rect x="-9" y="-25" width="18" height="50" rx="1.5"/>`,
+  oDiamond: `<path d="M0-25 12 0 0 25-12 0z"/>`,
+  oOval: `<rect x="-10" y="-24" width="20" height="48" rx="10"/>`,
+  oSquiggle: `<path d="M-8-22C1-29 13-21 10-8 8 1 4 6 8 15 11 24 1 29-7 22-14 16-10 5-8-4-6-12-15-16-8-22z"/>`,
+};
+
+// Returns [defs, attributes] for solid (0), outline (1) or striped (2).
+function paint(mode, col) {
+  const id = uid(), st = `stroke="${col}" stroke-width="${3 / K}" stroke-linejoin="round"`;
+  if (mode === 0) return ['', `fill="${col}" ${st}`];
+  if (mode === 1) return ['', `fill="none" ${st}`];
+  return [`<pattern id="${id}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="scale(${1 / K})"><rect width="5" height="2" fill="${col}"/></pattern>`, `fill="url(#${id})" ${st}`];
+}
+// shape, colour, count, fill
+const classic = (shapes, pal = PAL) => (a, b, c, d) => {
+  const [defs, at] = paint(d, pal[b]); let s = '';
+  for (let i = 0; i <= c; i++) s += `<g transform="translate(${75 + (i - c / 2) * GAP} 50) scale(${K})" ${at}>${S[shapes[a]]}</g>`;
+  return `<rect width="150" height="100" fill="${PAPER}"/>` + defs + s;
+};
+
+const G1 = [
+  ['Bolt, drop, moon', ['bolt','drop','moon']],
+  ['Bolt, hourglass, arch', ['bolt','hourglass','arch']],
+  ['Bolt, spike, beam', ['bolt','spike','beam']],
+  ['Bolt, sparkle, crystal', ['bolt','sparkle','crystal']],
+  ['Bolt, flame, leaf', ['bolt','flame','leaf']],
+  ['Bolt, arrow, bar', ['bolt','arrow','bar']],
+  ['Bar, bolt, drop', ['bar','bolt','drop']],
+  ['Bar, bolt, crystal', ['bar','bolt','crystal']],
+  ['Bar, bolt, skinny drop', ['bar','bolt','dropSlim']],
+  ['Bar, bolt, skinny crystal', ['bar','bolt','crystalSlim']],
+].map(([name, sh]) => ({ name, attrs: 'count 1–3 · solid, outline, striped', draw: classic(sh) }));
+const G2 = [
+  { name:'Diamond, oval, squiggle', attrs:'red, green, purple', draw: classic(['oDiamond','oOval','oSquiggle'], ['#e22b2b','#18a04a','#6a2c91']) },
+  { name:'Diamond, oval, squiggle', attrs:'dark teal, yellow, tangerine', draw: classic(['oDiamond','oOval','oSquiggle']) },
+];
+
+// One board for every option: each value of each property appears four times, every pairing of
+// two properties' values appears at least once, and the board holds exactly six trios.
+const BOARD = [[0,1,2,1],[0,0,0,2],[2,2,1,2],[1,2,0,1],[2,2,1,1],[0,2,2,0],[1,0,0,0],[1,1,2,2],[2,1,0,2],[2,0,2,0],[1,1,1,0],[0,0,1,1]];
+const render = (id, list, prefix) => { document.getElementById(id).innerHTML = list.map((t, i) => `
+  <section>
+    <h2><span class="num">${prefix}${i + 1}</span>${t.name}</h2>
+    <div class="attrs">${t.attrs}</div>
+    <div class="cards">${BOARD.map(c => `<div class="card"><svg viewBox="0 0 150 100">${t.draw(...c)}</svg></div>`).join('')}</div>
+  </section>`).join(''); };
+render('g1', G1, 'T'); render('g2', G2, 'R');
+</script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+// What an app supplies to draw the game: for each look it offers, how one item and the playing
+// board are drawn. Everything else on screen is common to the apps.
+import { createContext, useContext } from 'react';
+import type { ComponentType } from 'react';
+import type { CardId, TernIds } from '../shared/api.ts';
+import type { AppInfo } from '../shared/apps.ts';
+import type { Card } from '../shared/cards.ts';
+import type { GameState } from './logic/gameState.ts';
+import type { Look } from './logic/looks.ts';
+import type { Timer } from './logic/timer.ts';
+
+export type ItemProps = {
+  card: Card;
+  className?: string;
+  /** Hide from assistive tech, for items that sit inside a labelled button or list. */
+  decorative?: boolean;
+};
+
+export type PlayAreaProps = {
+  state: GameState;
+  timer: Timer;
+  onTap: (card: CardId) => void;
+  /** The space to fill, in px. Nothing may overflow it. */
+  width: number;
+  height: number;
+};
+
+export type FigureProps = {
+  board: readonly CardId[];
+  terns: readonly TernIds[];
+  /** The height to draw at, in px. */
+  size: number;
+};
+
+export type RecordProps = {
+  terns: readonly TernIds[];
+  /** The time each tern was found at, in the same order; null where it is not known. */
+  foundAtMs: readonly (number | null)[];
+  /** The space to fill, in px. Nothing may overflow it. */
+  width: number;
+  height: number;
+};
+
+export type LookKit = {
+  /** The look's wording and colours. */
+  look: Look;
+  /** One item drawn on its own at any size. */
+  Item: ComponentType<ItemProps>;
+  /** The twelve items to tap and the record of what has been found. */
+  PlayArea: ComponentType<PlayAreaProps>;
+  /** Whether the play area shows the timer and the found count itself, so the header leaves them out. */
+  showsOwnTimer: boolean;
+  /** A picture of the finished puzzle for the results card, if the look has one. */
+  Figure?: ComponentType<FigureProps>;
+  /**
+   * The found matches with their times on the results screen, if the look draws them its own way
+   * rather than as a list of rows.
+   */
+  Record?: ComponentType<RecordProps>;
+  /** A tiny picture of the look for the look switch, `height` px tall. */
+  Preview: ComponentType<{ height: number }>;
+  /** A sentence added to the written rules about playing, if the look needs one. */
+  rulesNote?: (app: AppInfo) => string;
+};
+
+/** The looks an app offers. The first is the one a new player gets. */
+export type GameKit = { looks: readonly [LookKit, ...LookKit[]] };
+
+export const KitContext = createContext<GameKit | null>(null);
+
+/** The app's looks and how each is drawn. */
+export const useKit = (): GameKit => {
+  const kit = useContext(KitContext);
+  if (kit === null) throw new Error('No game kit: wrap the app in KitProvider');
+  return kit;
+};
+
+/** The kit's entry for a look id, or its first look for an unknown or missing id. */
+export const lookKitById = (kit: GameKit, id: unknown): LookKit =>
+  kit.looks.find((entry) => entry.look.id === id) ?? kit.looks[0];

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bold concepts 13</title>
+<style>
+  :root { --ink:#22232b; --muted:#6b6e7b; --line:#e3e1da; --page:#f6f4ee; --panel:#fffdf8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:24px 16px 60px; }
+  h1 { font-size:26px; margin:0 0 6px; }
+  .lede { color:var(--muted); margin:0 0 14px; max-width:80ch; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(480px, 1fr)); gap:18px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  h2 { font-size:18px; margin:0; display:flex; gap:10px; align-items:baseline; }
+  h2 .num { color:var(--muted); font-weight:700; }
+  .attrs { margin:6px 0 4px; color:var(--muted); font-size:13px; }
+  .hook { margin:0 0 12px; font-size:13px; }
+  .scene { display:flex; justify-content:center; }
+  .scene svg { display:block; width:100%; max-width:480px; height:auto; border-radius:12px; }
+  @media (max-width:520px) { .grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Bold concepts, round 13: a third fabric</h1>
+  <p class="lede">The filled centre is locked in for the third layer value. These four differ only in the third fabric, next to plain and gingham. The key under each quilt changes one property at a time. All show the same puzzle.</p>
+  <div class="grid" id="quilt"></div>
+</main>
+<script>
+const BOARD = [[0,1,2,1],[0,0,0,2],[2,2,1,2],[1,2,0,1],[2,2,1,1],[0,2,2,0],[1,0,0,0],[1,1,2,2],[2,1,0,2],[2,0,2,0],[1,1,1,0],[0,0,1,1]];
+let n = 0;
+const uid = () => 's' + (n++);
+const clip = (shape, inner) => { const id = uid(); return `<clipPath id="${id}">${shape}</clipPath><g clip-path="url(#${id})">${inner}</g>`; };
+const card = c => `<section><h2><span class="num">${c.id}</span>${c.name}</h2><div class="attrs">${c.attrs}</div><p class="hook">${c.hook}</p><div class="scene">${c.svg}</div></section>`;
+const f1 = v => v.toFixed(1);
+
+const CREAM = '#f8f0e0', CHAR = '#3a3f4a';
+const QCOLS = ['#c8463a', '#2a7f8c', '#e0a22a'], QDARK = ['#7a2820', '#164e58', '#946410'], QLIGHT = ['#ecc3b8', '#b9d5d6', '#f3deb0'];
+
+const diamond = (cx, cy, r, fill) => `<polygon points="${f1(cx)},${f1(cy - r)} ${f1(cx + r)},${f1(cy)} ${f1(cx)},${f1(cy + r)} ${f1(cx - r)},${f1(cy)}" fill="${fill}"/>`;
+const square = (cx, cy, r, fill) => `<rect x="${f1(cx - r * 0.84)}" y="${f1(cy - r * 0.84)}" width="${f1(1.68 * r)}" height="${f1(1.68 * r)}" fill="${fill}"/>`;
+const octagon = (cx, cy, r, fill) => `<polygon points="${Array.from({ length: 8 }, (_, k) => { const t = (22.5 + 45 * k) * Math.PI / 180; return f1(cx + r * 0.95 * Math.cos(t)) + ',' + f1(cy + r * 0.95 * Math.sin(t)); }).join(' ')}" fill="${fill}"/>`;
+const SHAPES = [diamond, square, octagon];
+
+// Fabrics: plain, gingham, and a third print that differs per quilt.
+function fabric(col, kind, S, third) {
+  if (kind === 0) return ['', col];
+  const id = uid(), u = S / 104, dark = QDARK[QCOLS.indexOf(col)], g = v => f1(v * u);
+  const P = (w, hh, inner) => [`<pattern id="${id}" width="${g(w)}" height="${g(hh)}" patternUnits="userSpaceOnUse"><rect width="${g(w)}" height="${g(hh)}" fill="${col}"/>${inner}</pattern>`, `url(#${id})`];
+  if (kind === 1) return P(18, 18, `<rect width="${g(9)}" height="${g(18)}" fill="${CREAM}" opacity=".5"/><rect width="${g(18)}" height="${g(9)}" fill="${CREAM}" opacity=".5"/>`);
+  if (third === 'calico') {
+    // Small cream flowers with dark centres, and dark leaf specks between them.
+    const flower = (x, y) => Array.from({ length: 5 }, (_, k) => { const t = (k * 72 - 90) * Math.PI / 180; return `<circle cx="${g(x + 2.9 * Math.cos(t))}" cy="${g(y + 2.9 * Math.sin(t))}" r="${g(2.2)}" fill="${CREAM}"/>`; }).join('') + `<circle cx="${g(x)}" cy="${g(y)}" r="${g(1.7)}" fill="${dark}"/>`;
+    const leaf = (x, y, r) => `<ellipse cx="${g(x)}" cy="${g(y)}" rx="${g(2.4)}" ry="${g(1.1)}" fill="${dark}" transform="rotate(${r} ${g(x)} ${g(y)})"/>`;
+    return P(22, 22, flower(5.5, 5.5) + flower(16.5, 16.5) + leaf(16.5, 5.5, 40) + leaf(5.5, 16.5, -40));
+  }
+  if (third === 'scales') {
+    // Clamshell scales: overlapping rounds, each with a dark heart, outlined in cream.
+    const scale = (x, y) => `<circle cx="${g(x)}" cy="${g(y)}" r="${g(9)}" fill="${col}" stroke="${CREAM}" stroke-width="${g(1.6)}"/><circle cx="${g(x)}" cy="${g(y)}" r="${g(5)}" fill="${dark}" opacity=".55"/>`;
+    return P(18, 18, [[0, 18], [18, 18], [9, 9], [0, 0], [18, 0], [9, -9]].map(q => scale(q[0], q[1])).join(''));
+  }
+  if (third === 'stars') {
+    const star = (x, y, r, rot) => `<polygon points="${Array.from({ length: 10 }, (_, k) => { const t = (k * 36 - 90 + rot) * Math.PI / 180, q = k % 2 ? r * 0.42 : r; return g(x + q * Math.cos(t)) + ',' + g(y + q * Math.sin(t)); }).join(' ')}" fill="${CREAM}"/>`;
+    const dot = (x, y) => `<circle cx="${g(x)}" cy="${g(y)}" r="${g(1.1)}" fill="${dark}"/>`;
+    return P(22, 22, star(5.5, 6, 5, 0) + star(16.5, 17, 5, 18) + dot(16.5, 5.5) + dot(5.5, 16.5));
+  }
+  // Houndstooth, woven thread by thread: a 2/2 twill of four cream and four coloured threads.
+  let cells = '';
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if ((((x - y) % 4) + 4) % 4 < 2 ? x < 4 : y < 4) cells += `<rect x="${g(x * 1.7 - 0.05)}" y="${g(y * 1.7 - 0.05)}" width="${g(1.8)}" height="${g(1.8)}" fill="${CREAM}"/>`;
+  return P(13.6, 13.6, cells);
+}
+
+// One block. `third` is what the third layer value looks like; `print` is the third fabric.
+const makeBlock = (third, print) => ([a, b, c, d], x, y, S) => {
+  const cx = x + S / 2, cy = y + S / 2, draw = SHAPES[a], R = (S / 2) * 0.9;
+  const [defs, F] = fabric(QCOLS[b], d, S, print);
+  let out = defs + `<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="${CREAM}"/>`;
+  if (c === 2 && third === "halo") return out + draw(cx, cy, R, F) + draw(cx, cy, R * 0.86, CREAM) + draw(cx, cy, R * 0.66, F);
+  out += draw(cx, cy, R, F);
+  if (c === 1) out += draw(cx, cy, R * 0.55, CREAM);
+  if (c === 2) {
+    if (third === "centre") out += draw(cx, cy, R * 0.62, CREAM) + draw(cx, cy, R * 0.32, F);
+    if (third === "double") out += draw(cx, cy, R * 0.74, CREAM) + draw(cx, cy, R * 0.5, F) + draw(cx, cy, R * 0.25, CREAM);
+    if (third === "turned") out += draw(cx, cy, R * 0.6, CREAM) + [square(cx, cy, R * 0.33, F), diamond(cx, cy, R * 0.4, F), `<g transform="rotate(22.5 ${f1(cx)} ${f1(cy)})">${octagon(cx, cy, R * 0.36, F)}</g>`][a];
+  }
+  return out;
+};
+
+// The quilt, sewn edge to edge inside a border, with a key of each property's three values underneath.
+function quilt(block, names) {
+  const S = 104, B = 14, W = 4 * S + 2 * B, QH = 3 * S + 2 * B, M = 46, H = QH + 2 * (M + 30) + 6;
+  let s = `<rect width="${W}" height="${H}" fill="#fffdf8"/><rect width="${W}" height="${QH}" fill="#55789c"/>`;
+  BOARD.forEach((it, i) => {
+    const x = B + (i % 4) * S, y = B + Math.floor(i / 4) * S;
+    s += clip(`<rect x="${x}" y="${y}" width="${S}" height="${S}"/>`, block(it, x, y, S)) + `<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="none" stroke="${CREAM}" stroke-width="2"/>`;
+  });
+  s += `<rect x="5" y="5" width="${W - 10}" height="${QH - 10}" fill="none" stroke="${CREAM}" stroke-width="1.2" stroke-dasharray="4 3" opacity=".8"/>`;
+  names.forEach((name, p) => {
+    const gx = 30 + (p % 2) * (W / 2), top = QH + 8 + Math.floor(p / 2) * (M + 30);
+    s += `<text x="${gx}" y="${top + 14}" font-size="12" font-family="system-ui" fill="#6b6e7b">${name}</text>`;
+    for (let v = 0; v < 3; v++) {
+      const it = [0, 0, 1, 0]; it[p] = v;
+      const x = gx + v * (M + 6), y = top + 20;
+      s += clip(`<rect x="${x}" y="${y}" width="${M}" height="${M}"/>`, block(it, x, y, M)) + `<rect x="${x}" y="${y}" width="${M}" height="${M}" fill="none" stroke="#cfcabd" stroke-width="1"/>`;
+    }
+  });
+  return `<svg viewBox="0 0 ${W} ${H}">${s}</svg>`;
+}
+
+document.getElementById("quilt").innerHTML = [
+  { id: "R1", name: "Calico", attrs: "shape · colour · solid, open or open with a filled centre · plain, gingham or calico", hook: "Small cream flowers with dark centres and leaf specks, like a calico print.", svg: quilt(makeBlock("centre", "calico"), ["Shape", "Colour", "Layers", "Fabric"]) },
+  { id: "R2", name: "Clamshell", attrs: "shape · colour · solid, open or open with a filled centre · plain, gingham or clamshell", hook: "Overlapping scales outlined in cream, each with a dark heart. Clamshell is a traditional quilt pattern.", svg: quilt(makeBlock("centre", "scales"), ["Shape", "Colour", "Layers", "Fabric"]) },
+  { id: "R3", name: "Stars", attrs: "shape · colour · solid, open or open with a filled centre · plain, gingham or stars", hook: "Scattered cream stars with dark specks between them, like a bandana print.", svg: quilt(makeBlock("centre", "stars"), ["Shape", "Colour", "Layers", "Fabric"]) },
+  { id: "R4", name: "Houndstooth", attrs: "shape · colour · solid, open or open with a filled centre · plain, gingham or houndstooth", hook: "A woven houndstooth in the colour and cream.", svg: quilt(makeBlock("centre", "hound"), ["Shape", "Colour", "Layers", "Fabric"]) },
+].map(card).join("");
+</script>
+</body>
+</html>

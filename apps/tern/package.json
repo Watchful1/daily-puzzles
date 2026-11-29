@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "name": "dailytern",
+  "version": "0.0.0",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "devvit playtest",
+    "upload": "devvit upload",
+    "publish": "devvit publish"
+  }
+}

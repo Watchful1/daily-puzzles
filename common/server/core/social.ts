@@ -1,0 +1,193 @@
+// The explicit actions a finished player can take on Reddit: calling out a friend and joining the
+// subreddit. Each posts or subscribes as the player, only when called from its own endpoint.
+import type { ChallengeResponse } from '../../shared/api.ts';
+import {
+  challengeCommentText,
+  normalizeUsername,
+} from '../../shared/format.ts';
+import {
+  challengesLeft,
+  claimChallenge,
+  confirmChallenge,
+  readOutgoing,
+  releaseChallenge,
+  settleIfAlreadyFinished,
+  toChallengeInfo,
+} from './challenges.ts';
+import type { StoredChallenge } from './challenges.ts';
+import { readAttempt } from './game.ts';
+import type { MessageInput } from './game.ts';
+import { joinedKey } from './keys.ts';
+import type { UserActions } from './redditActions.ts';
+import { MAX_CHALLENGES_PER_PUZZLE } from '../../shared/constants.ts';
+import { fail, succeed } from './types.ts';
+import type { Deps, Player, PuzzleRef, Result } from './types.ts';
+
+/**
+ * Subscribes the player to the subreddit and remembers it (Reddit cannot be asked whether
+ * someone is subscribed). Repeating it does nothing. A Reddit failure changes nothing.
+ */
+export const joinSubreddit = async (
+  deps: Deps,
+  input: { player: Player | null; subscribe: UserActions['subscribe'] }
+): Promise<Result<{ status: 'ok' }>> => {
+  const { player } = input;
+  if (!player) return fail(401, 'unauthorized', 'Log in to join the subreddit');
+  if ((await deps.store.hGet(joinedKey, player.id)) === '1') {
+    return succeed({ status: 'ok' });
+  }
+  try {
+    await input.subscribe();
+  } catch (error) {
+    console.error(`Could not subscribe ${player.id}: ${error}`);
+    return fail(
+      503,
+      'retry',
+      "Reddit didn't accept that. Please try again. Nothing was changed."
+    );
+  }
+  await deps.store.hSet(joinedKey, { [player.id]: '1' });
+  return succeed({ status: 'ok' });
+};
+
+/**
+ * Posts a top-level comment as the player calling out another user, and stores the challenge.
+ * The text is built from current data and posted only if it equals the `preview` the player
+ * confirmed (otherwise the failure's `detail` carries the new text). If the challenged user
+ * has already finished the puzzle the outcome is settled, and the app replies, straight away.
+ */
+export const sendChallenge = async (
+  deps: Deps,
+  input: {
+    player: Player | null;
+    puzzle: PuzzleRef;
+    /** The post the comment goes on. */
+    postId: string;
+    username: string;
+    message: MessageInput;
+    preview: string;
+    postTopLevelComment: UserActions['postTopLevelComment'];
+  }
+): Promise<Result<ChallengeResponse>> => {
+  const { player, puzzle } = input;
+  if (!player) return fail(401, 'unauthorized', 'Log in to challenge a friend');
+
+  const stored = await readAttempt(deps, puzzle, player.id);
+  if (!stored || stored.timeMs === null) {
+    return fail(
+      409,
+      'not_started',
+      'Finish the puzzle before challenging a friend'
+    );
+  }
+  const friend = normalizeUsername(input.username);
+  if (friend === null) {
+    return fail(
+      400,
+      'bad_request',
+      'A Reddit username has 3 to 20 letters, digits, _ or -'
+    );
+  }
+  const lower = friend.toLowerCase();
+  if (lower === player.name.toLowerCase()) {
+    return fail(400, 'bad_request', 'You cannot challenge yourself');
+  }
+
+  const outgoing = await readOutgoing(deps, puzzle, player.id);
+  if (outgoing.some((record) => record.challenged === lower)) {
+    return fail(
+      409,
+      'already_challenged',
+      `You have already challenged u/${friend} on this puzzle`
+    );
+  }
+  if (outgoing.length >= MAX_CHALLENGES_PER_PUZZLE) {
+    return fail(
+      409,
+      'challenge_limit',
+      `You can challenge ${MAX_CHALLENGES_PER_PUZZLE} players per puzzle`
+    );
+  }
+
+  let exists: boolean;
+  try {
+    exists = await deps.reddit.userExists(friend);
+  } catch (error) {
+    console.error(`Could not look up u/${friend}: ${error}`);
+    return fail(
+      503,
+      'retry',
+      "Reddit didn't answer. Please try again. Nothing was changed."
+    );
+  }
+  if (!exists) {
+    return fail(400, 'unknown_user', `There is no Reddit user u/${friend}`);
+  }
+
+  const text = challengeCommentText(deps.app, {
+    friend,
+    puzzleNumber: puzzle.number,
+    timeMs: stored.timeMs,
+    message: input.message,
+  });
+  if (text !== input.preview) {
+    return fail(
+      409,
+      'share_changed',
+      'The comment changed since you looked at it. Check it and try again.',
+      text
+    );
+  }
+
+  const record: StoredChallenge = {
+    challengerId: player.id,
+    challengerName: player.name,
+    challenged: lower,
+    challengedName: friend,
+    timeMs: stored.timeMs,
+    commentId: '',
+    createdAt: deps.now(),
+    result: 'pending',
+    theirTimeMs: null,
+  };
+  const claim = await claimChallenge(deps, puzzle, record);
+  if (claim.status === 'duplicate') {
+    return fail(
+      409,
+      'already_challenged',
+      `You have already challenged u/${friend} on this puzzle`
+    );
+  }
+  if (claim.status === 'limit') {
+    return fail(
+      409,
+      'challenge_limit',
+      `You can challenge ${MAX_CHALLENGES_PER_PUZZLE} players per puzzle`
+    );
+  }
+
+  let commentId: string;
+  try {
+    commentId = await input.postTopLevelComment({
+      postId: input.postId,
+      text,
+    });
+  } catch (error) {
+    await releaseChallenge(deps, puzzle, record);
+    console.error(`Could not post the challenge to ${input.postId}: ${error}`);
+    return fail(
+      409,
+      'share_unavailable',
+      "Reddit didn't accept the comment. Try again later."
+    );
+  }
+  const posted = await confirmChallenge(deps, puzzle, record, commentId);
+  await settleIfAlreadyFinished(deps, puzzle, posted);
+
+  const after = await readOutgoing(deps, puzzle, player.id);
+  return succeed({
+    status: 'ok',
+    challenges: await toChallengeInfo(deps, after),
+    challengesLeft: challengesLeft(after),
+  });
+};

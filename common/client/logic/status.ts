@@ -1,0 +1,124 @@
+// The one-line message under the game header, chosen from the game's current state.
+import type { AppInfo } from '../../shared/apps.ts';
+import { upperFirst } from '../../shared/apps.ts';
+import type { CardId } from '../../shared/api.ts';
+import { cardFromId } from '../../shared/cards.ts';
+import type { GameState } from './gameState.ts';
+import type { QueueStatus } from './guessQueue.ts';
+import type { Look } from './looks.ts';
+import { propertyWord, shownProperties } from './looks.ts';
+import type { Palette } from './palette.ts';
+import { mixedText, relationOf } from './tutorialStory.ts';
+
+export type StatusMessage = {
+  text: string;
+  tone: 'info' | 'good' | 'bad';
+  /** True for events a screen reader should announce; false for the resting hint. */
+  announce: boolean;
+};
+
+/** The look and palette whose words say why a guess is wrong. */
+export type StatusWords = { look: Look; palette: Palette };
+
+const COUNTS = ['no', 'one', 'two', 'three', 'four'];
+
+/**
+ * Why three items are not a match: "two red, one teal" when one property breaks the rule,
+ * "colour and fabric are two and one" for two, and a count for more. Empty if nothing breaks it.
+ */
+export const whyNot = (
+  app: AppInfo,
+  cards: readonly CardId[],
+  { look, palette }: StatusWords
+): string => {
+  const [a, b, c] = cards.map(cardFromId);
+  if (a === undefined || b === undefined || c === undefined) return '';
+  const broken = shownProperties(app).filter(
+    (property) => relationOf([a, b, c], property) === 'mixed'
+  );
+  const [first, second] = broken;
+  if (first === undefined) return '';
+  if (second === undefined) return mixedText([a, b, c], first, look, palette);
+  if (broken.length === 2) {
+    return `${propertyWord(look, first)} and ${propertyWord(look, second)} are two and one`;
+  }
+  return `${COUNTS[broken.length] ?? 'several'} properties are two and one`;
+};
+
+/**
+ * `confirmLost` is true once repeated attempts to confirm a finished ranked game have failed;
+ * `nouns` is what the items are called in the active look. With `words`, a wrong guess is
+ * explained, and the explanation stays until the next tap.
+ */
+export const gameStatus = (
+  app: AppInfo,
+  state: GameState,
+  queue: QueueStatus,
+  ranked: boolean,
+  confirmLost = false,
+  nouns = 'cards',
+  words?: StatusWords
+): StatusMessage => {
+  if (queue === 'failed') {
+    return {
+      text: `Something went wrong saving your ${app.matches}`,
+      tone: 'bad',
+      announce: true,
+    };
+  }
+  if (state.finished) {
+    if (!ranked) {
+      return { text: 'All six found!', tone: 'good', announce: true };
+    }
+    if (queue === 'retrying') {
+      return {
+        text: 'Connection lost. Retrying to save your time…',
+        tone: 'bad',
+        announce: true,
+      };
+    }
+    if (confirmLost) {
+      return {
+        text: 'Connection lost. Retrying…',
+        tone: 'bad',
+        announce: true,
+      };
+    }
+    return {
+      text: 'All six found! Confirming your time…',
+      tone: 'good',
+      announce: true,
+    };
+  }
+  const wrong = state.shaking ?? state.wrong;
+  if (wrong !== null) {
+    const why = words === undefined ? '' : whyNot(app, wrong, words);
+    return {
+      text: why === '' ? `Not a ${app.match}` : `Not a ${app.match}: ${why}`,
+      tone: 'bad',
+      announce: true,
+    };
+  }
+  if (state.notice === 'already_found') {
+    return { text: 'Already found', tone: 'info', announce: true };
+  }
+  if (queue === 'retrying') {
+    return {
+      text: `Connection lost. Retrying. Your ${app.matches} are kept.`,
+      tone: 'bad',
+      announce: true,
+    };
+  }
+  if (state.flash !== null) {
+    return {
+      text: `${upperFirst(app.match)} found!`,
+      tone: 'good',
+      announce: true,
+    };
+  }
+  return {
+    text: `Tap three ${nouns} that make a ${app.match}`,
+    tone: 'info',
+    announce: false,
+  };
+};

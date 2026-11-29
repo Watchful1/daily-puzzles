@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Theme options</title>
+<style>
+  :root { --ink:#22232b; --muted:#6b6e7b; --line:#e3e1da; --page:#f6f4ee; --panel:#fffdf8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  main { max-width:1280px; margin:0 auto; padding:28px 16px 60px; }
+  h1 { font-size:26px; margin:0 0 6px; }
+  .lede { color:var(--muted); margin:0 0 24px; max-width:70ch; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(380px, 1fr)); gap:18px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  h2 { font-size:18px; margin:0; display:flex; gap:10px; align-items:baseline; }
+  h2 .num { color:var(--muted); font-weight:600; }
+  .attrs { margin:8px 0 12px; padding:0; list-style:none; color:var(--muted); font-size:13px; }
+  .attrs b { color:var(--ink); font-weight:600; }
+  .cards { display:grid; grid-template-columns:repeat(6, 1fr); gap:6px; }
+  .card { border-radius:8px; border:1px solid var(--line); box-shadow:0 1px 2px rgba(0,0,0,.06); overflow:hidden; }
+  .card svg { display:block; width:100%; height:auto; }
+  .legend { display:grid; grid-template-columns:repeat(6, 1fr); gap:6px; font-size:11px; color:var(--muted); margin-top:5px; }
+  .legend span:first-child { grid-column:span 3; border-top:2px solid var(--ink); padding-top:3px; color:var(--ink); }
+  .legend span:last-child { grid-column:span 3; border-top:2px solid var(--line); padding-top:3px; }
+  @media (max-width:440px) { .grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Theme options</h1>
+  <p class="lede">Twelve ways to dress the same game: four properties, three values each. In every row the first three cards form a valid trio (three properties all different, one all the same); the last three are other cards from the deck.</p>
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+let n = 0;
+const uid = () => 'c' + (n++);
+const clip = (shape, inner) => { const id = uid(); return `<clipPath id="${id}">${shape}</clipPath><g clip-path="url(#${id})">${inner}</g>`; };
+const star = (cx, cy, R, r, p = 5) => {
+  const pts = [];
+  for (let i = 0; i < p * 2; i++) { const a = Math.PI * i / p - Math.PI / 2; const q = i % 2 ? r : R; pts.push((cx + q * Math.cos(a)).toFixed(1) + ',' + (cy + q * Math.sin(a)).toFixed(1)); }
+  return pts.join(' ');
+};
+const INK = '#2b2b33';
+
+const themes = [
+{ name:'Potions', attrs:[['Bottle','round, tall, cone'],['Liquid','3 colours'],['Fill','low, half, full'],['Bubbles','1, 2, 3']], bg:'#fffdf8',
+  draw(a,b,c,d){ const col=['#7a4fd0','#17a398','#e8743b'][b];
+    const p=['M42 25h16v24a30 30 0 1 1-16 0z','M40 25h20v8h4v68a8 8 0 0 1-8 8h-12a8 8 0 0 1-8-8v-68h4z','M43 25h14v28l24 48a6 6 0 0 1-5 8h-52a6 6 0 0 1-5-8l24-48z'][a];
+    const lv=[90,72,50][c];
+    const bub=[[50,14],[61,8],[40,7]].slice(0,d+1).map(([x,y])=>`<circle cx="${x}" cy="${y}" r="4" fill="none" stroke="${col}" stroke-width="2.2"/>`).join('');
+    return bub+`<path d="${p}" fill="#efece4"/>`+clip(`<path d="${p}"/>`,`<rect x="0" y="${lv}" width="100" height="80" fill="${col}"/>`)+`<path d="${p}" fill="none" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`; } },
+
+{ name:'Critters', attrs:[['Body','round, square, ghost'],['Colour','3 colours'],['Eyes','1, 2, 3'],['Headgear','horns, antennae, ears']], bg:'#fffdf8',
+  draw(a,b,c,d){ const col=['#f2a33a','#3fa7d6','#e0567f'][b];
+    const body=[`<circle cx="50" cy="76" r="32"/>`,`<rect x="20" y="46" width="60" height="62" rx="12"/>`,`<path d="M20 110V72a30 30 0 0 1 60 0v38l-10-8-10 8-10-8-10 8-10-8z"/>`][a];
+    const top=[`<path d="M27 52 33 26 43 48zM73 52 67 26 57 48z" fill="${INK}"/>`,
+      `<path d="M38 50 31 28M62 50 69 28" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><circle cx="31" cy="26" r="4.5" fill="${col}" stroke="${INK}" stroke-width="2"/><circle cx="69" cy="26" r="4.5" fill="${col}" stroke="${INK}" stroke-width="2"/>`,
+      `<circle cx="29" cy="45" r="10" fill="${col}" stroke="${INK}" stroke-width="2.5"/><circle cx="71" cy="45" r="10" fill="${col}" stroke="${INK}" stroke-width="2.5"/>`][d];
+    const xs=[[50],[40,60],[35,50,65]][c];
+    const eyes=xs.map(x=>`<circle cx="${x}" cy="74" r="6" fill="#fff" stroke="${INK}" stroke-width="1.5"/><circle cx="${x}" cy="75" r="2.6" fill="${INK}"/>`).join('');
+    return top+`<g fill="${col}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round">${body}</g>`+eyes+`<path d="M44 91q6 5 12 0" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>`; } },
+
+{ name:'Crests', attrs:[['Shield','heater, round, banner'],['Colour','3 colours'],['Split','upright, level, slanted'],['Emblem','star, ring, cross']], bg:'#fffdf8',
+  draw(a,b,c,d){ const col=['#c8553d','#2f6f9f','#d9a21b'][b];
+    const p=['M18 26h64v44c0 22-16 34-32 42-16-8-32-20-32-42z','M50 28a38 38 0 1 0 .01 0z','M20 24h60v88l-30-16-30 16z'][a];
+    const half=[`<rect x="50" y="0" width="50" height="130"/>`,`<rect x="0" y="66" width="100" height="70"/>`,`<polygon points="0,116 100,16 100,130 0,130"/>`][c];
+    const em=[`<polygon points="${star(50,62,15,6.2)}" fill="#fff"/>`,`<circle cx="50" cy="62" r="11" fill="none" stroke="#fff" stroke-width="5.5"/>`,`<path d="M46 46h8v12h12v8H54v12h-8V66H34v-8h12z" fill="#fff"/>`][d];
+    return `<path d="${p}" fill="${col}"/>`+clip(`<path d="${p}"/>`,`<g fill="rgba(0,0,0,.3)">${half}</g>`)+`<path d="${p}" fill="none" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`+em; } },
+
+{ name:'Planets', attrs:[['Size','small, medium, large'],['Colour','3 colours'],['Surface','plain, banded, cratered'],['Moons','1, 2, 3']], bg:'#1b2132',
+  draw(a,b,c,d){ const col=['#f08a5d','#5ec4b6','#c9a0f5'][b]; const r=[15,23,31][a], cx=50, cy=78;
+    const surf=[``,`<rect x="0" y="${cy-r*.55}" width="100" height="${r*.24}"/><rect x="0" y="${cy+r*.1}" width="100" height="${r*.3}"/>`,
+      `<circle cx="${cx-.35*r}" cy="${cy-.28*r}" r="${.22*r}"/><circle cx="${cx+.32*r}" cy="${cy+.2*r}" r="${.28*r}"/><circle cx="${cx-.15*r}" cy="${cy+.58*r}" r="${.14*r}"/>`][c];
+    const xs=[[50],[41,59],[32,50,68]][d];
+    const moons=xs.map(x=>`<circle cx="${x}" cy="24" r="5" fill="#ece9df"/>`).join('');
+    return moons+`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${col}"/>`+clip(`<circle cx="${cx}" cy="${cy}" r="${r}"/>`,`<g fill="rgba(0,0,0,.28)">${surf}</g>`); } },
+
+{ name:'Dials', attrs:[['Ring','solid, dashed, double'],['Colour','3 colours'],['Hand','up, lower right, lower left'],['Dots','1, 2, 3']], bg:'#fffdf8',
+  draw(a,b,c,d){ const col=['#2d6cdf','#e0792b','#1f9d6b'][b];
+    const ring=[`<circle cx="50" cy="58" r="30" stroke-width="7"/>`,`<circle cx="50" cy="58" r="30" stroke-width="6" stroke-dasharray="6.5 6"/>`,`<circle cx="50" cy="58" r="32" stroke-width="2.8"/><circle cx="50" cy="58" r="24" stroke-width="2.8"/>`][a];
+    const t=[-90,30,150][c]*Math.PI/180; const x=50+18*Math.cos(t), y=58+18*Math.sin(t);
+    const xs=[[50],[42,58],[34,50,66]][d];
+    return `<g fill="none" stroke="${col}">${ring}</g><path d="M50 58L${x.toFixed(1)} ${y.toFixed(1)}" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="58" r="4" fill="${INK}"/>`+xs.map(x=>`<circle cx="${x}" cy="112" r="4.5" fill="${col}"/>`).join(''); } },
+
+{ name:'Patchwork', attrs:[['Motif','stripes, dots, zigzag'],['Colour','3 colours'],['Ground','white, solid, tinted'],['Edge','none, solid, stitched']], bg:'#fffdf8',
+  draw(a,b,c,d){ const col=['#d1495b','#2e7f8a','#e3a52c'][b];
+    const fg=c===1?'#fff':col; const ground=[`#fff`,col,col][c]; const op=c===2?.22:1;
+    let m='';
+    if(a===0){ for(let i=-5;i<6;i++) m+=`<path d="M${16+i*15} 99l68-68" stroke="${fg}" stroke-width="5.5"/>`; }
+    if(a===1){ for(const x of [31,50,69]) for(const y of [46,65,84]) m+=`<circle cx="${x}" cy="${y}" r="6" fill="${fg}"/>`; }
+    if(a===2){ for(const y of [52,70,88]) m+=`<polyline points="14,${y} 27,${y-10} 39,${y} 50,${y-10} 61,${y} 73,${y-10} 86,${y}" fill="none" stroke="${fg}" stroke-width="5.5" stroke-linejoin="round"/>`; }
+    const edge=[`<rect x="16" y="31" width="68" height="68" rx="6" fill="none" stroke="#d9d5cb" stroke-width="1.5"/>`,`<rect x="13" y="28" width="74" height="74" rx="8" fill="none" stroke="${INK}" stroke-width="4.5"/>`,`<rect x="10" y="25" width="80" height="80" rx="10" fill="none" stroke="${INK}" stroke-width="2.8" stroke-dasharray="7 5"/>`][d];
+    return `<rect x="16" y="31" width="68" height="68" rx="6" fill="${ground}" opacity="${op}"/>`+clip(`<rect x="16" y="31" width="68" height="68" rx="6"/>`,m)+edge; } },
+
+{ name:'Runes', attrs:[['Stroke','staff, fork, arch'],['Glow','3 colours'],['Bars','1, 2, 3'],['Frame','circle, square, diamond']], bg:'#23262e',
+  draw(a,b,c,d){ const col=['#5fd4e0','#f2b84b','#f07bb0'][b];
+    const base=['M50 36V96','M33 38 50 96 67 38','M32 96V62a18 18 0 0 1 36 0V96'][a];
+    const ys=[[66],[59,73],[54,66,78]][c];
+    const bars=ys.map(y=>`<path d="M38 ${y}H62"/>`).join('');
+    const fr=[`<circle cx="50" cy="66" r="43"/>`,`<rect x="9" y="25" width="82" height="82" rx="4"/>`,`<polygon points="50,19 95,66 50,113 5,66"/>`][d];
+    return `<g fill="none" stroke="${col}" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="2.2" opacity=".75">${fr}</g><g stroke-width="6"><path d="${base}"/>${bars}</g></g>`; } },
+
+{ name:'Fish', attrs:[['Body','oval, tall, long'],['Colour','3 colours'],['Markings','plain, stripes, spots'],['Bubbles','1, 2, 3']], bg:'#eaf5f8',
+  draw(a,b,c,d){ const col=['#f2843a','#e84d8a','#3d6fd9'][b]; const [rx,ry]=[[26,15],[19,25],[33,9]][a]; const cx=46, cy=78, tx=cx+rx-3;
+    const mark=[``,`<g fill="rgba(255,255,255,.6)"><rect x="42" y="40" width="5" height="80"/><rect x="53" y="40" width="5" height="80"/></g>`,
+      `<g fill="rgba(0,0,0,.3)"><circle cx="44" cy="74" r="3.6"/><circle cx="54" cy="81" r="3.6"/><circle cx="58" cy="73" r="3"/></g>`][c];
+    const bub=[[20,44],[29,31],[19,20]].slice(0,d+1).map(([x,y])=>`<circle cx="${x}" cy="${y}" r="4.5" fill="none" stroke="#6aa9c9" stroke-width="2.2"/>`).join('');
+    return bub+`<polygon points="${tx},${cy} ${tx+16},${cy-13} ${tx+16},${cy+13}" fill="${col}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${col}"/>`+clip(`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>`,mark)+`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="${INK}" stroke-width="2.5"/><circle cx="${cx-rx+9}" cy="${cy-2}" r="3.4" fill="#fff"/><circle cx="${cx-rx+8.5}" cy="${cy-2}" r="1.6" fill="${INK}"/>`; } },
+
+{ name:'Medals', attrs:[['Medal','disc, hexagon, starburst'],['Ribbon','3 colours'],['Stripes','none, one, two'],['Emblem','arrow, star, heart']], bg:'#fffdf8',
+  draw(a,b,c,d){ const col=['#e5484d','#3a7bd5','#2f9e6e'][b];
+    const rib='32,8 68,8 61,60 39,60';
+    const st=[``,`<path d="M50 0V70" stroke="#fff" stroke-width="6"/>`,`<path d="M43 0V70M57 0V70" stroke="#fff" stroke-width="4.5"/>`][c];
+    const hex=[0,1,2,3,4,5].map(i=>{const t=Math.PI/3*i-Math.PI/2;return (50+26*Math.cos(t)).toFixed(1)+','+(86+26*Math.sin(t)).toFixed(1)}).join(' ');
+    const medal=[`<circle cx="50" cy="86" r="24"/>`,`<polygon points="${hex}"/>`,`<polygon points="${star(50,86,27,21,10)}"/>`][a];
+    const em=[`<path d="M50 73 63 88H55.5V99h-11V88H37z"/>`,`<polygon points="${star(50,87,13,5.4)}"/>`,`<path d="M50 99C33 87 39 72 50 80 61 72 67 87 50 99z"/>`][d];
+    return `<polygon points="${rib}" fill="${col}"/>`+clip(`<polygon points="${rib}"/>`,st)+`<g fill="#f1c550" stroke="#a97a14" stroke-width="2.5" stroke-linejoin="round">${medal}</g><g fill="#7a5608">${em}</g>`; } },
+
+{ name:'Mushrooms', attrs:[['Cap','dome, flat, pointed'],['Colour','3 colours'],['Spots','1, 2, 3'],['Stem','short, medium, tall']], bg:'#fbf6ea',
+  draw(a,b,c,d){ const col=['#d9483b','#8a5fbf','#2f9088'][b]; const y=[90,74,58][d];
+    const cap=[`M20 ${y}a30 30 0 0 1 60 0z`,`M12 ${y}a38 20 0 0 1 76 0z`,`M23 ${y}L50 ${y-42}L77 ${y}z`][a];
+    const sp=[[[50,-10]],[[41,-9],[59,-9]],[[38,-7],[50,-14],[62,-7]]][c].map(([x,dy])=>`<circle cx="${x}" cy="${y+dy}" r="3.6" fill="#fff"/>`).join('');
+    return `<rect x="42" y="${y-2}" width="16" height="${114-y}" rx="5" fill="#f1e2c4" stroke="${INK}" stroke-width="2.5"/><path d="${cap}" fill="${col}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`+sp+`<path d="M26 113H74" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>`; } },
+
+{ name:'Cats', attrs:[['Coat','plain, tabby, patch'],['Colour','ginger, grey, black'],['Eyes','round, sleepy, wide'],['Collar','bow, bell, bandana']], bg:'#fffdf8',
+  draw(a,b,c,d){ const col=['#e8923a','#97a1b3','#3d3f4a'][b]; const f=b===2?'#f3efe6':'#24252c';
+    const coat=[``,`<path d="M50 44v11M42 46l1.5 9M58 46l-1.5 9" stroke="${f}" stroke-width="3" stroke-linecap="round" opacity=".8"/>`,`<circle cx="63" cy="64" r="13" fill="rgba(255,255,255,.4)"/>`][a];
+    const eye=x=>[`<circle cx="${x}" cy="66" r="4.6" fill="${f}"/>`,`<path d="M${x-5} 65q5 6 10 0" fill="none" stroke="${f}" stroke-width="2.8" stroke-linecap="round"/>`,`<circle cx="${x}" cy="66" r="6.8" fill="#f4e37a" stroke="${f}" stroke-width="1.8"/><path d="M${x} 61v10" stroke="#24252c" stroke-width="2.6" stroke-linecap="round"/>`][c];
+    const acc=[`<path d="M50 105 37 97v16zM50 105 63 97v16z" fill="#d6457a"/><circle cx="50" cy="105" r="4" fill="#a82f5b"/>`,
+      `<path d="M33 98q17 9 34 0" fill="none" stroke="#d9483b" stroke-width="4.5" stroke-linecap="round"/><circle cx="50" cy="108" r="6" fill="#f1c550" stroke="#a97a14" stroke-width="1.8"/>`,
+      `<path d="M33 97h34L50 118z" fill="#2f8fbf"/>`][d];
+    return `<path d="M24 54 27 25 47 44zM76 54 73 25 53 44z" fill="${col}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="50" cy="70" r="29" fill="${col}" stroke="${INK}" stroke-width="2.5"/>`+clip(`<circle cx="50" cy="70" r="28"/>`,coat)+eye(39)+eye(61)+`<path d="M47 76h6l-3 3.5z" fill="#e58aa0"/><path d="M50 80q-4 5-8 1M50 80q4 5 8 1" fill="none" stroke="${f}" stroke-width="2" stroke-linecap="round"/>`+acc; } },
+
+{ name:'Trees', attrs:[['Crown','round, pine, boxy'],['Season','green, autumn, blossom'],['Fruit','1, 2, 3'],['Base','ground, mound, pot']], bg:'#fffdf8',
+  draw(a,b,c,d){ const col=['#3f9b5a','#e08a2e','#e07a9e'][b];
+    const crown=[`<circle cx="50" cy="52" r="29"/>`,`<path d="M50 16 81 84H19z"/>`,`<rect x="23" y="24" width="54" height="56" rx="9"/>`][a];
+    const fr=[[[50,58]],[[41,60],[59,60]],[[40,65],[50,52],[60,65]]][c].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="4.8" fill="#fff" stroke="${INK}" stroke-width="2"/>`).join('');
+    const base=[`<path d="M24 109H76" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`,`<path d="M18 114q32-18 64 0z" fill="#8bbf6a" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`,`<path d="M34 98h32l-5 18H39z" fill="#c9683f" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`][d];
+    return `<rect x="45" y="74" width="10" height="35" fill="#8a5a3c" stroke="${INK}" stroke-width="2.5"/><g fill="${col}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round">${crown}</g>`+fr+base; } },
+];
+
+const sample = [[0,0,0,0],[1,1,1,0],[2,2,2,0],[0,1,2,1],[2,0,1,2],[1,2,0,1]];
+document.getElementById('grid').innerHTML = themes.map((t, i) => `
+  <section>
+    <h2><span class="num">${i + 1}</span>${t.name}</h2>
+    <ul class="attrs">${t.attrs.map(([k, v]) => `<li><b>${k}:</b> ${v}</li>`).join('')}</ul>
+    <div class="cards">${sample.map(s => `<div class="card" style="background:${t.bg}"><svg viewBox="0 0 100 130">${t.draw(...s)}</svg></div>`).join('')}</div>
+    <div class="legend"><span>valid trio</span><span>other cards</span></div>
+  </section>`).join('');
+</script>
+</body>
+</html>

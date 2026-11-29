@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bold concepts 8</title>
+<style>
+  :root { --ink:#22232b; --muted:#6b6e7b; --line:#e3e1da; --page:#f6f4ee; --panel:#fffdf8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:24px 16px 60px; }
+  h1 { font-size:26px; margin:0 0 6px; }
+  h3 { font-size:20px; margin:30px 0 4px; }
+  .lede { color:var(--muted); margin:0 0 14px; max-width:80ch; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(480px, 1fr)); gap:18px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  h2 { font-size:18px; margin:0; display:flex; gap:10px; align-items:baseline; }
+  h2 .num { color:var(--muted); font-weight:700; }
+  .attrs { margin:6px 0 4px; color:var(--muted); font-size:13px; }
+  .hook { margin:0 0 12px; font-size:13px; }
+  .scene { display:flex; justify-content:center; }
+  .scene svg { display:block; width:100%; max-width:480px; height:auto; border-radius:12px; }
+  @media (max-width:520px) { .grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Bold concepts, round 8</h1>
+  <p class="lede">The square-in-a-square quilt and three variations on it, each with a key underneath showing the three values of every property, and a butterfly with organic wing cells. All show the same puzzle.</p>
+  <h3>Quilt</h3>
+  <p class="lede">The key under each quilt changes one property at a time, left to right, so you can see what varies.</p>
+  <div class="grid" id="quilt"></div>
+  <h3>Butterfly</h3>
+  <p class="lede">Rounded cells on a black wing. Found and selected markings are left out for now.</p>
+  <div class="grid" id="fly"></div>
+</main>
+<script>
+const BOARD = [[0,1,2,1],[0,0,0,2],[2,2,1,2],[1,2,0,1],[2,2,1,1],[0,2,2,0],[1,0,0,0],[1,1,2,2],[2,1,0,2],[2,0,2,0],[1,1,1,0],[0,0,1,1]];
+let n = 0;
+const uid = () => 's' + (n++);
+const clip = (shape, inner) => { const id = uid(); return `<clipPath id="${id}">${shape}</clipPath><g clip-path="url(#${id})">${inner}</g>`; };
+const card = c => `<section><h2><span class="num">${c.id}</span>${c.name}</h2><div class="attrs">${c.attrs}</div><p class="hook">${c.hook}</p><div class="scene">${c.svg}</div></section>`;
+const f1 = v => v.toFixed(1);
+
+// ---------------- Quilt ----------------
+const CREAM = '#f8f0e0', CHAR = '#3a3f4a', QCOLS = ['#c8463a', '#2a7f8c', '#e0a22a'], QDARK = ['#7a2820', '#164e58', '#946410'];
+// Fine prints: plain, plaid or floral.
+function fabric(col, kind) {
+  if (kind === 0) return ['', col];
+  const id = uid();
+  if (kind === 1) return [`<pattern id="${id}" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="${col}"/><rect width="14" height="4" fill="#000" opacity=".22"/><rect width="4" height="14" fill="#000" opacity=".22"/><rect y="8.5" width="14" height="1.2" fill="${CREAM}" opacity=".8"/><rect x="8.5" width="1.2" height="14" fill="${CREAM}" opacity=".8"/></pattern>`, `url(#${id})`];
+  return [`<pattern id="${id}" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="${col}"/><circle cx="3" cy="3" r="2" fill="${CREAM}"/><circle cx="9" cy="9" r="2" fill="${CREAM}"/><circle cx="3" cy="3" r=".8" fill="${col}"/><circle cx="9" cy="9" r=".8" fill="${col}"/></pattern>`, `url(#${id})`];
+}
+// Bold prints: plain, wide stripes or big dots.
+function bold(col, kind) {
+  if (kind === 0) return ['', col];
+  const id = uid();
+  if (kind === 1) return [`<pattern id="${id}" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="${col}"/><rect width="12" height="5" fill="${CREAM}" opacity=".9"/></pattern>`, `url(#${id})`];
+  return [`<pattern id="${id}" width="15" height="15" patternUnits="userSpaceOnUse"><rect width="15" height="15" fill="${col}"/><circle cx="7.5" cy="7.5" r="3.6" fill="${CREAM}"/></pattern>`, `url(#${id})`];
+}
+const diamond = (cx, cy, r, fill) => `<polygon points="${f1(cx)},${f1(cy - r)} ${f1(cx + r)},${f1(cy)} ${f1(cx)},${f1(cy + r)} ${f1(cx - r)},${f1(cy)}" fill="${fill}" stroke="${CREAM}" stroke-width="1.2"/>`;
+const square = (cx, cy, r, fill) => `<rect x="${f1(cx - r)}" y="${f1(cy - r)}" width="${f1(2 * r)}" height="${f1(2 * r)}" fill="${fill}" stroke="${CREAM}" stroke-width="1.2"/>`;
+const octagon = (cx, cy, r, fill) => `<polygon points="${Array.from({ length: 8 }, (_, k) => { const t = (22.5 + 45 * k) * Math.PI / 180; return f1(cx + r * 1.08 * Math.cos(t)) + ',' + f1(cy + r * 1.08 * Math.sin(t)); }).join(' ')}" fill="${fill}" stroke="${CREAM}" stroke-width="1.2"/>`;
+
+// K5 (kept): the count is how many squares are nested; the colouring scheme replaces shape.
+const k5 = ([a, b, c, d], x, y, S) => {
+  const [defs, F] = fabric(QCOLS[b], d), cx = x + S / 2, cy = y + S / 2, h = S / 2;
+  const base = a === 0 ? CREAM : F, odd = [F, CREAM, QDARK[b]][a], even = a === 0 ? CREAM : F;
+  const layers = [diamond(cx, cy, h, odd), square(cx, cy, h / 2, even), diamond(cx, cy, h / 2, odd)];
+  return defs + `<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="${base}"/>` + layers.slice(0, c + 1).join('');
+};
+// K8: the block always has a big diamond. Its corners replace shape; the count is what is nested inside it.
+const k8 = ([a, b, c, d], x, y, S) => {
+  const [defs, F] = bold(QCOLS[b], d), cx = x + S / 2, cy = y + S / 2, h = S / 2;
+  let out = defs + `<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="${a === 1 ? CHAR : CREAM}"/>`;
+  if (a === 2) out += `<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="${QCOLS[b]}" opacity=".42"/>`;
+  out += diamond(cx, cy, h, F);
+  const layers = [square(cx, cy, h / 2, CREAM), diamond(cx, cy, h / 2, QDARK[b]), square(cx, cy, h / 4, CREAM)];
+  return out + layers.slice(0, c + 1).join('');
+};
+// K9: K5 with louder choices: the ground is cream, coloured or charcoal, and the prints are bold.
+const k9 = ([a, b, c, d], x, y, S) => {
+  const [defs, F] = bold(QCOLS[b], d), cx = x + S / 2, cy = y + S / 2, h = S / 2;
+  const base = [CREAM, F, CHAR][a], odd = [F, CREAM, F][a], even = [CREAM, F, CHAR][a];
+  const layers = [diamond(cx, cy, h, odd), square(cx, cy, h / 2, even), diamond(cx, cy, h / 2, odd)];
+  return defs + `<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="${base}"/>` + layers.slice(0, c + 1).join('');
+};
+// K10: one shape nested inside itself. The shape is a diamond, a square or an octagon; the count is the layers.
+const k10 = ([a, b, c, d], x, y, S) => {
+  const [defs, F] = bold(QCOLS[b], d), cx = x + S / 2, cy = y + S / 2, h = S / 2;
+  const draw = [diamond, (px, py, r, f) => square(px, py, r * 0.84, f), (px, py, r, f) => octagon(px, py, r * 0.88, f)][a];
+  let out = defs + `<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="${CREAM}"/>`;
+  [[1, F], [0.62, CREAM], [0.3, F]].slice(0, c + 1).forEach(([k, f]) => { out += draw(cx, cy, h * k, f); });
+  return out;
+};
+// The quilt, sewn edge to edge inside a border, with a key of each property's three values underneath.
+function quilt(block, names) {
+  const S = 104, B = 14, W = 4 * S + 2 * B, QH = 3 * S + 2 * B, H = QH + 78;
+  let s = `<rect width="${W}" height="${H}" fill="#fffdf8"/><rect width="${W}" height="${QH}" fill="#55789c"/>`;
+  BOARD.forEach((it, i) => {
+    const x = B + (i % 4) * S, y = B + Math.floor(i / 4) * S;
+    s += clip(`<rect x="${x}" y="${y}" width="${S}" height="${S}"/>`, block(it, x, y, S)) + `<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="none" stroke="${CREAM}" stroke-width="2"/>`;
+  });
+  s += `<rect x="5" y="5" width="${W - 10}" height="${QH - 10}" fill="none" stroke="${CREAM}" stroke-width="1.2" stroke-dasharray="4 3" opacity=".8"/>`;
+  const M = 30, GW = 3 * M + 8;
+  names.forEach((name, p) => {
+    const gx = 6 + p * ((W - 12 - GW) / 3), gy = QH + 22;
+    s += `<text x="${f1(gx)}" y="${QH + 16}" font-size="11" font-family="system-ui" fill="#6b6e7b">${name}</text>`;
+    for (let v = 0; v < 3; v++) {
+      const it = [0, 0, 1, 0]; it[p] = v;
+      const x = gx + v * (M + 4);
+      s += clip(`<rect x="${f1(x)}" y="${gy}" width="${M}" height="${M}"/>`, block(it, x, gy, M)) + `<rect x="${f1(x)}" y="${gy}" width="${M}" height="${M}" fill="none" stroke="#cfcabd" stroke-width="1"/>`;
+    }
+  });
+  return `<svg viewBox="0 0 ${W} ${H}">${s}</svg>`;
+}
+
+// ---------------- Butterfly ----------------
+const AX = 240, BINK = '#15121f', WCOLS = ['#ff8a1f', '#f0509f', '#35a7ff'], WDARK = ['#a84e06', '#9c2a66', '#17609f'], WHITE = '#ffffff';
+const RIGHT = [
+  { p: [[14, 200], [14, 60], [95, 36], [105, 150]], a: [58, 112], root: [14, 205] },
+  { p: [[105, 150], [95, 36], [185, 44], [215, 110], [190, 170]], a: [150, 104], root: [14, 205] },
+  { p: [[14, 204], [108, 156], [192, 176], [214, 222], [100, 240]], a: [114, 200], root: [14, 205] },
+  { p: [[14, 226], [100, 250], [108, 322], [14, 346]], a: [58, 284], root: [14, 230] },
+  { p: [[100, 250], [214, 236], [200, 312], [108, 322]], a: [152, 282], root: [14, 230] },
+  { p: [[14, 346], [108, 322], [200, 312], [180, 380], [110, 416], [16, 400]], a: [104, 360], root: [14, 230] },
+];
+const PANES = [];
+for (const side of [1, -1]) for (const c of RIGHT) PANES.push({ p: c.p.map(q => [AX + side * q[0], q[1]]), a: [AX + side * c.a[0], c.a[1]], root: [AX + side * c.root[0], c.root[1]] });
+const about = (poly, o, k) => poly.map(q => [o[0] + (q[0] - o[0]) * k, o[1] + (q[1] - o[1]) * k]);
+const centre = poly => [poly.reduce((t, q) => t + q[0], 0) / poly.length, poly.reduce((t, q) => t + q[1], 0) / poly.length];
+// A rounded closed curve through the midpoints of a polygon's sides, with its corners as control points.
+function blob(poly) {
+  const m = poly.length, mid = i => [(poly[i][0] + poly[(i + 1) % m][0]) / 2, (poly[i][1] + poly[(i + 1) % m][1]) / 2];
+  let d = `M${mid(m - 1).map(f1).join(' ')}`;
+  for (let i = 0; i < m; i++) d += `Q${poly[i].map(f1).join(' ')} ${mid(i).map(f1).join(' ')}`;
+  return d + 'Z';
+}
+// Keeps the part of a polygon on one side of a line through `root` at angle `deg`.
+function cut(poly, root, deg, sign) {
+  const t = deg * Math.PI / 180, dx = Math.cos(t), dy = Math.sin(t);
+  const side = q => sign * (dx * (q[1] - root[1]) - dy * (q[0] - root[0]));
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length], sp = side(p), sq = side(q);
+    if (sp >= 0) out.push(p);
+    if ((sp >= 0) !== (sq >= 0)) { const u = sp / (sp - sq); out.push([p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u]); }
+  }
+  return out;
+}
+// Splits a section into `m` panels that fan out from where the wing joins the body.
+function panels(c, m) {
+  const heading = Math.atan2(c.a[1] - c.root[1], c.a[0] - c.root[0]) * 180 / Math.PI;
+  const rel = c.p.filter(q => Math.hypot(q[0] - c.root[0], q[1] - c.root[1]) > 25).map(q => { let v = Math.atan2(q[1] - c.root[1], q[0] - c.root[0]) * 180 / Math.PI - heading; while (v > 180) v -= 360; while (v < -180) v += 360; return v; });
+  const lo = Math.min(...rel), hi = Math.max(...rel), out = [];
+  for (let k = 0; k < m; k++) {
+    let poly = c.p;
+    if (k > 0) poly = cut(poly, c.root, heading + lo + (hi - lo) * k / m, 1);
+    if (k < m - 1) poly = cut(poly, c.root, heading + lo + (hi - lo) * (k + 1) / m, -1);
+    if (poly.length >= 3) out.push(poly);
+  }
+  return out;
+}
+function dotsAlong(poly, r) {
+  let s = '';
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), m = Math.max(1, Math.round(L / 15));
+    for (let k = 0; k < m; k++) { const u = (k + 0.5) / m; s += `<circle cx="${f1(p[0] + (q[0] - p[0]) * u)}" cy="${f1(p[1] + (q[1] - p[1]) * u)}" r="${r}" fill="${WHITE}"/>`; }
+  }
+  return s;
+}
+function butterfly() {
+  let s = `<rect width="480" height="440" fill="#f3eee2"/><path d="M236 40C228 22 218 14 206 10M244 40C252 22 262 14 274 10" fill="none" stroke="${BINK}" stroke-width="4" stroke-linecap="round"/>`;
+  // The wing: every section's outline, drawn heavy and black so they merge into one shape.
+  for (const c of PANES) s += `<path d="${blob(about(c.p, c.a, 1.12))}" fill="${BINK}" stroke="${BINK}" stroke-width="14" stroke-linejoin="round"/>`;
+  BOARD.forEach(([a, b, cnt, d], i) => {
+    const c = PANES[i], col = WCOLS[b];
+    // The section: one rounded shape. With no rim it shows through between the panels in a darker shade.
+    s += `<path d="${blob(about(c.p, c.a, 0.95))}" fill="${d === 0 ? WDARK[b] : BINK}"/>`;
+    if (d === 2) s += dotsAlong(about(c.p, c.a, 0.8), 3);
+    const inner = d === 0 ? 0.95 : 0.66;
+    panels(c, cnt + 1).forEach(poly => {
+      const scaled = about(poly, c.a, inner), path = blob(about(scaled, centre(scaled), 0.9));
+      let art = '';
+      if (a === 1) { const id = uid(); art = `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${f1(c.root[0])}" cy="${f1(c.root[1])}" r="240"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient><rect width="480" height="440" fill="url(#${id})"/>`; }
+      if (a === 2) for (let k = -45; k <= 45; k++) { const t = (Math.atan2(c.a[1] - c.root[1], c.a[0] - c.root[0]) + k * 4 * Math.PI / 180); art += `<path d="M${f1(c.root[0])} ${f1(c.root[1])}L${f1(c.root[0] + 420 * Math.cos(t))} ${f1(c.root[1] + 420 * Math.sin(t))}" stroke="#000" stroke-width="1.7" opacity=".4"/>`; }
+      s += `<path d="${path}" fill="${col}"/>` + (art ? clip(`<path d="${path}"/>`, art) : '');
+    });
+  });
+  s += `<circle cx="240" cy="48" r="14" fill="${BINK}"/><rect x="229" y="62" width="22" height="356" rx="11" fill="${BINK}"/>`;
+  return `<svg viewBox="0 0 480 440">${s}</svg>`;
+}
+
+document.getElementById('quilt').innerHTML = [
+  { id: 'K5', name: 'Square in a square (kept)', attrs: 'colouring · colour · nested squares · plain, plaid or floral', hook: 'Unchanged, now with its key.', svg: quilt(k5, ['Colouring', 'Colour', 'Nested', 'Fabric']) },
+  { id: 'K8', name: 'Corners', attrs: 'cream, charcoal or tinted corners · colour · pieces inside the diamond · plain, striped or spotted', hook: 'Every block has the same big diamond. What changes is the corners behind it and how many pieces are nested inside it.', svg: quilt(k8, ['Corners', 'Colour', 'Nested', 'Fabric']) },
+  { id: 'K9', name: 'Three grounds', attrs: 'cream, coloured or charcoal ground · colour · nested squares · plain, striped or spotted', hook: 'K5 with louder choices: the ground is cream, coloured or charcoal, and the prints are bold enough to read at a glance.', svg: quilt(k9, ['Ground', 'Colour', 'Nested', 'Fabric']) },
+  { id: 'K10', name: 'One shape, nested', attrs: 'diamond, square or octagon · colour · layers · plain, striped or spotted', hook: 'One shape nested inside itself, so shape is back as a property: the on-point diamond, a straight square, or a snowball octagon.', svg: quilt(k10, ['Shape', 'Colour', 'Layers', 'Fabric']) },
+].map(card).join('');
+document.getElementById('fly').innerHTML = [
+  { id: 'O1', name: 'Wing cells', attrs: 'flat, shaded or streaked scales · colour · panels · no rim, black rim or dotted rim', hook: 'Each section is a rounded shape split into one, two or three rounded cells. Without a rim, the gaps between a section\'s cells are a darker shade of its colour, so the cells read as one section; with a rim, the section sits in a black border, plain or dotted white.', svg: butterfly() },
+].map(card).join('');
+</script>
+</body>
+</html>
