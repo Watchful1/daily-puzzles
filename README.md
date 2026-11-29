@@ -40,3 +40,7 @@ npm run test:unit    # unit tests
 npm run lint
 npm run build        # build both apps
 ```
+
+## Licence
+
+MIT; see [LICENSE](LICENSE). The parts that came from Reddit's Devvit React template are BSD-3-Clause; see [LICENSE-template](LICENSE-template).

@@ -2,7 +2,7 @@
   "private": true,
   "name": "daily-puzzles",
   "version": "0.0.0",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "npm run build:tern && npm run build:patchwork",
