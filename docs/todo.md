@@ -22,7 +22,8 @@ The app is built and plays in local mode (`npm run dev:local:patchwork`). Not do
 - **Create it on Reddit.** Create the `dailypatchwork` app and r/DailyPatchwork, then playtest with `npm run dev:patchwork`. Nothing of Patchwork has run on Reddit.
 - **Decide which app enters the hackathon** and apply the hackathon items above to it.
 - **README for the app listing** (`apps/patchwork/README.md`), in Patchwork's words.
-- **Quilt collection screen.** The server keeps each player's finished puzzles and serves them at `GET /api/collection`; no screen shows them yet. Decide whether puzzles finished before the index existed need a one-off backfill.
+- **Quilt collection.** A first version is the Quilts tab on the results screen. Still open: what a quilt shows when tapped, more than 60 quilts, and whether the collection should also be reachable before playing.
+- **Admin tools before launch.** The in-app admin panel is keyed on a username in `ADMIN_USERNAMES`; decide whether it stays, and remove the sample history tools once the collection is settled.
 - **Sounds and animations on Reddit.** Listen to the sounds and watch the sewing and quilting animations in the Reddit apps, including that a phone on silent stays silent.
 - **Tutorial and rules wording.** They use the common text with Patchwork's words; read them through once for sense.
 - **Difficulty.** Patchwork now plays with three properties (all patches solid) because four were too hard to read. Play a few days and decide whether that is right, or too easy.

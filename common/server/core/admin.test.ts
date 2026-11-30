@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TernIds } from '../../shared/api.ts';
-import { findTerns } from '../../shared/cards.ts';
+import { findTerns, ternKey } from '../../shared/cards.ts';
 import { generateBoard } from '../../shared/puzzle.ts';
-import { resetAttempt } from './admin.ts';
+import { addSampleHistory, clearSampleHistory, resetAttempt } from './admin.ts';
 import { getCollection } from './collection.ts';
 import { getInit, getLeaderboard, startAttempt, submitGuess } from './game.ts';
 import {
@@ -309,4 +309,44 @@ void test('reset removes the puzzle from the collection and leaves the others', 
   // Finishing it again puts it back.
   await finish(env, alice, puzzleFor(3), 10_000);
   assert.deepEqual(await numbers(alice), [3, 2]);
+});
+
+void test('sample history fills the days before the first puzzle and nothing else', async () => {
+  const env = setup(3);
+  await finish(env, alice, puzzleFor(3), 40_000);
+  const statsBefore = await env.store.hGetAll(statsKey(alice.id));
+
+  assert.equal(await addSampleHistory(env.deps, puzzleFor(3), alice.id, 5), 5);
+  // Asking again adds nothing.
+  assert.equal(await addSampleHistory(env.deps, puzzleFor(3), alice.id, 5), 0);
+
+  const { puzzles } = await getCollection(env.deps, { player: alice });
+  assert.deepEqual(
+    puzzles.map((puzzle) => [puzzle.number, puzzle.date]),
+    [
+      [3, '2026-11-03'],
+      [0, '2026-10-31'],
+      [-1, '2026-10-30'],
+      [-2, '2026-10-29'],
+      [-3, '2026-10-28'],
+      [-4, '2026-10-27'],
+    ]
+  );
+  for (const puzzle of puzzles.slice(1)) {
+    const terns = findTerns(generateBoard(TERN, puzzle.date));
+    assert.deepEqual(
+      puzzle.found.map(ternKey).sort(),
+      terns.map(ternKey).sort()
+    );
+    assert.equal(puzzle.foundAtMs.at(-1), puzzle.timeMs);
+    assert.equal(await env.store.zCard(leaderboardKey(puzzle.date)), 0);
+  }
+  assert.deepEqual(await env.store.hGetAll(statsKey(alice.id)), statsBefore);
+
+  assert.equal(await clearSampleHistory(env.deps, alice.id), 5);
+  const left = await getCollection(env.deps, { player: alice });
+  assert.deepEqual(
+    left.puzzles.map((puzzle) => puzzle.number),
+    [3]
+  );
 });

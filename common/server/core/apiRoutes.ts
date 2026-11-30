@@ -3,6 +3,7 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import type {
+  AdminResponse,
   ErrorCode,
   ChallengeResponse,
   CollectionResponse,
@@ -14,6 +15,7 @@ import type {
   ShareResponse,
   StartResponse,
 } from '../../shared/api.ts';
+import { addSampleHistory, clearSampleHistory, resetAttempt } from './admin.ts';
 import { getCollection } from './collection.ts';
 import {
   getInit,
@@ -26,7 +28,7 @@ import { parseChallengeBody, parseGuessBody, parseShareBody } from './parse.ts';
 import { resolvePuzzle } from './puzzles.ts';
 import type { UserActions } from './redditActions.ts';
 import { joinSubreddit, sendChallenge } from './social.ts';
-import { fail } from './types.ts';
+import { fail, isAdmin } from './types.ts';
 import type { Deps, Failure, Player, PuzzleRef } from './types.ts';
 
 /** Everything a request needs from its environment. */
@@ -239,6 +241,42 @@ export const createApi = (
       return serverError(c, 'Join', error);
     }
   });
+
+  // The in-app admin tools: each acts on the caller's own data, for admins only.
+  const adminRoute = (
+    path: string,
+    what: string,
+    act: (deps: Deps, puzzle: PuzzleRef, player: Player) => Promise<unknown>
+  ) => {
+    api.post(path, async (c) => {
+      try {
+        const scope = await resolve(c);
+        const request = await readRequest(scope);
+        if (isFailure(request)) return failed(c, request);
+        const { player } = request;
+        if (player === null || !isAdmin(scope.deps, player)) {
+          return failed(c, fail(401, 'unauthorized', 'Admins only'));
+        }
+        await act(scope.deps, request.puzzle, player);
+        return c.json<AdminResponse>({ status: 'ok' });
+      } catch (error) {
+        return serverError(c, what, error);
+      }
+    });
+  };
+  adminRoute('/admin/reset', 'Admin reset', (deps, puzzle, player) =>
+    resetAttempt(deps, puzzle, player.id)
+  );
+  adminRoute(
+    '/admin/sample-history',
+    'Admin sample history',
+    (deps, puzzle, player) => addSampleHistory(deps, puzzle, player.id)
+  );
+  adminRoute(
+    '/admin/clear-sample-history',
+    'Admin clear sample history',
+    (deps, _puzzle, player) => clearSampleHistory(deps, player.id)
+  );
 
   return api;
 };

@@ -14,6 +14,7 @@ const LoadedApp = () => {
       init={state.init}
       receivedAt={state.receivedAt}
       onRefresh={refresh}
+      onRestart={retry}
     />
   );
 };

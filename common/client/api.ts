@@ -1,7 +1,9 @@
 // The only module that talks to the server. Returns the types from src/shared/api.ts.
 import type {
+  AdminResponse,
   ChallengeRequest,
   ChallengeResponse,
+  CollectionResponse,
   ErrorCode,
   GuessRequest,
   GuessResponse,
@@ -16,7 +18,9 @@ import type {
 import { isRecord } from '../shared/guards.ts';
 import type { Guard } from './logic/guards.ts';
 import {
+  isAdminResponse,
   isChallengeResponse,
+  isCollectionResponse,
   isErrorResponse,
   isGuessResponse,
   isInitResponse,
@@ -181,3 +185,21 @@ export const sendChallenge = (
   const body: ChallengeRequest = { username, message, preview };
   return request('/api/challenge', isChallengeResponse, body);
 };
+
+/** The puzzles the player has finished, newest first. */
+export const getCollection = (): Promise<CollectionResponse> =>
+  request('/api/collection', isCollectionResponse);
+
+// The in-app admin tools. The server refuses them to anyone who is not an admin.
+
+/** Removes the player's own attempt on this puzzle. */
+export const adminReset = (): Promise<AdminResponse> =>
+  request('/api/admin/reset', isAdminResponse, {});
+
+/** Adds made-up finished puzzles to the player's own collection. */
+export const adminAddSampleHistory = (): Promise<AdminResponse> =>
+  request('/api/admin/sample-history', isAdminResponse, {});
+
+/** Removes the made-up finished puzzles again. */
+export const adminClearSampleHistory = (): Promise<AdminResponse> =>
+  request('/api/admin/clear-sample-history', isAdminResponse, {});

@@ -11,6 +11,7 @@ import { joinSubreddit } from '../api.ts';
 import { useApp } from '../hooks/useApp.ts';
 import { useElementSize } from '../hooks/useElementSize.ts';
 import { useFocusOnMount } from '../hooks/useFocusOnMount.ts';
+import { useCollection } from '../hooks/useCollection.ts';
 import { useLeaderboard } from '../hooks/useLeaderboard.ts';
 import { useLook } from '../hooks/useLook.ts';
 import { useNow } from '../hooks/useNow.ts';
@@ -24,6 +25,7 @@ import { longestSplit } from '../logic/splits.ts';
 import { Button } from './Button.tsx';
 import { ChallengeDialog } from './ChallengeDialog.tsx';
 import { ChallengesDialog } from './ChallengesDialog.tsx';
+import { CollectionPanel } from './CollectionPanel.tsx';
 import { LeaderboardPanel } from './Leaderboard.tsx';
 import { FIGURE_HEIGHT, ResultCard } from './ResultCard.tsx';
 import { ShareDialog } from './ShareDialog.tsx';
@@ -125,19 +127,34 @@ type ResultsScreenProps = {
   onLogin: () => void;
 };
 
-type NarrowView = 'result' | 'terns' | 'leaderboard';
-type WideView = 'terns' | 'leaderboard';
+type NarrowView = 'result' | 'terns' | 'leaderboard' | 'collection';
+type WideView = 'terns' | 'leaderboard' | 'collection';
 type DialogKind = 'share' | 'challenge' | 'challenges';
 type JoinState = 'idle' | 'joining' | 'error';
 
-const wideTabs = (app: AppInfo): readonly Tab<WideView>[] => [
+/**
+ * The tabs beside the card. `collection` is the name of the look's tab of finished puzzles, or
+ * null when there is none. `short` is for four tabs across a narrow view, where "Leaderboard"
+ * does not fit.
+ */
+const wideTabs = (
+  app: AppInfo,
+  collection: string | null,
+  short = false
+): readonly Tab<WideView>[] => [
   { id: 'terns', label: upperFirst(app.matches) },
-  { id: 'leaderboard', label: 'Leaderboard' },
+  { id: 'leaderboard', label: short ? 'Ranks' : 'Leaderboard' },
+  ...(collection === null
+    ? []
+    : [{ id: 'collection', label: collection } as const]),
 ];
 
-const narrowTabs = (app: AppInfo): readonly Tab<NarrowView>[] => [
+const narrowTabs = (
+  app: AppInfo,
+  collection: string | null
+): readonly Tab<NarrowView>[] => [
   { id: 'result', label: 'Result' },
-  ...wideTabs(app),
+  ...wideTabs(app, collection, collection !== null),
 ];
 
 /**
@@ -173,7 +190,13 @@ export const ResultsScreen = ({
   const app = useApp();
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const { look } = useLook();
-  const { Figure } = lookKitById(useKit(), look.id);
+  const { Figure, collection } = lookKitById(useKit(), look.id);
+  // Only a logged-in player has finished puzzles kept for them.
+  const collected = username === null ? undefined : collection;
+  const collectionName = collected?.name ?? null;
+  const [collectionLoad, retryCollection] = useCollection(
+    collected !== undefined
+  );
   const { width, height } = useViewport();
   const wide = width >= WIDE_WIDTH;
   const compact = height < COMPACT_HEIGHT;
@@ -311,6 +334,20 @@ export const ResultsScreen = ({
   const leaderboardView = (
     <LeaderboardPanel load={leaderboard} onRetry={retryLeaderboard} />
   );
+  const collectionView =
+    collected === undefined ? null : (
+      <CollectionPanel
+        load={collectionLoad}
+        onRetry={retryCollection}
+        today={puzzle.date}
+        View={collected.View}
+      />
+    );
+  const panelFor = (view: WideView) => {
+    if (view === 'terns') return ternsView;
+    if (view === 'leaderboard') return leaderboardView;
+    return collectionView;
+  };
 
   const header = (
     <header className="flex shrink-0 items-baseline justify-between gap-2">
@@ -404,13 +441,13 @@ export const ResultsScreen = ({
             {actions}
           </div>
           <Tabs
-            tabs={wideTabs(app)}
+            tabs={wideTabs(app, collectionName)}
             value={wideView}
             onChange={setWideView}
             dense={compact}
             label={`${upperFirst(app.matches)} and leaderboard`}
           >
-            {wideView === 'terns' ? ternsView : leaderboardView}
+            {panelFor(wideView)}
           </Tabs>
         </div>
         {dialogs}
@@ -424,17 +461,13 @@ export const ResultsScreen = ({
     >
       {header}
       <Tabs
-        tabs={narrowTabs(app)}
+        tabs={narrowTabs(app, collectionName)}
         value={narrowView}
         onChange={setNarrowView}
         dense={compact}
         label="Result views"
       >
-        {narrowView === 'result'
-          ? card
-          : narrowView === 'terns'
-            ? ternsView
-            : leaderboardView}
+        {narrowView === 'result' ? card : panelFor(narrowView)}
       </Tabs>
       {(!compact || narrowView === 'result') && actions}
       {dialogs}

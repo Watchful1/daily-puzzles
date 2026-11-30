@@ -251,6 +251,7 @@ const initBody = {
   ],
   challengesLeft: 2,
   challengedBy: [{ username: 'quickfox', timeMs: 38_400, avatarUrl: null }],
+  admin: false,
 };
 
 void test('isRecord rejects null, arrays and primitives', () => {

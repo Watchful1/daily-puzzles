@@ -87,7 +87,14 @@ const userActionsFor = (player: Player | null, postId: string): UserActions => {
   };
 };
 
-const deps: Deps = { app: appInfo, store, now, reddit: appActions };
+// The default player gets the in-app admin tools.
+const deps: Deps = {
+  app: appInfo,
+  store,
+  now,
+  reddit: appActions,
+  admins: [DEFAULT_USER],
+};
 
 const { puzzles, today } = await seedLocalData(deps, clock, DEFAULT_USER);
 log.enabled = true;

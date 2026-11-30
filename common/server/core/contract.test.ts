@@ -136,6 +136,7 @@ const initResponse = objectWith<InitResponse>({
   challenges: arrayOf(challengeInfo),
   challengesLeft: isInteger,
   challengedBy: arrayOf(incomingChallenge),
+  admin: isBoolean,
 });
 const startResponse = objectWith<StartResponse>({
   board,

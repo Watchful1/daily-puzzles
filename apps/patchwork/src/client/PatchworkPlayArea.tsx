@@ -3,6 +3,10 @@ import type { CSSProperties } from 'react';
 import type { TernIds } from '../../../../common/shared/api.ts';
 import { upperFirst } from '../../../../common/shared/apps.ts';
 import {
+  formatPuzzleDate,
+  formatTime,
+} from '../../../../common/shared/format.ts';
+import {
   TERNS_PER_BOARD,
   cardFromId,
   ternKey,
@@ -10,6 +14,7 @@ import {
 import { useApp } from '../../../../common/client/hooks/useApp.ts';
 import { usePalette } from '../../../../common/client/hooks/usePalette.ts';
 import type {
+  CollectionProps,
   FigureProps,
   ItemProps,
   PlayAreaProps,
@@ -35,7 +40,12 @@ import {
   rowPlace,
   tableSize,
 } from './quiltLayout.ts';
-import { quiltingPath, quiltingPattern } from './quilting.ts';
+import { choosePattern, usePatternChoice } from './patternChoice.ts';
+import {
+  QUILTING_PATTERNS,
+  quiltingPath,
+  quiltingPattern,
+} from './quilting.ts';
 
 /**
  * How long the play area takes to show a finished quilt: the last row is sewn in, then the
@@ -66,6 +76,9 @@ const TILTS: readonly number[] = [-4, 3, -2, 5, 2, -5, 4, -3, -1, 3, -4, 2];
 /** When the quilting is sewn, from the moment it is drawn, in seconds. */
 type Run = { delay: number; length: number };
 
+/** How a pattern chosen with the admin tool is sewn onto a quilt that already had its own. */
+const CHOSEN_RUN: Run = { delay: 0.1, length: 1.5 };
+
 type QuiltingProps = {
   rows: readonly TernIds[];
   /** The size of the quilt's blocks together, and of one block, in px. */
@@ -81,6 +94,7 @@ type QuiltingProps = {
 /**
  * The quilting over a quilt: one line of stitches in the quilt's pattern, with a faint shadow
  * where the thread pulls the cloth in. When it is sewn, a mask uncovers the line from its start.
+ * A pattern chosen with the admin tool replaces the quilt's own and is sewn as it is chosen.
  */
 const Quilting = ({
   rows,
@@ -91,19 +105,29 @@ const Quilting = ({
   run,
 }: QuiltingProps) => {
   const maskId = `quilting-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
-  const path = quiltingPath(quiltingPattern(rows), width, height, block);
+  const chosen = usePatternChoice();
+  const path = quiltingPath(
+    chosen.pattern ?? quiltingPattern(rows),
+    width,
+    height,
+    block
+  );
+  const sewn = run ?? (chosen.count > 0 ? CHOSEN_RUN : undefined);
   const thread = Math.max(0.6, block / 40);
   return (
     <svg
+      key={chosen.count}
       aria-hidden="true"
       className="quilting"
       viewBox={`0 0 ${width} ${height}`}
       style={{ left: inset, top: inset, width, height }}
     >
-      {run !== undefined && (
+      {sewn !== undefined && (
         <mask
           id={maskId}
           maskUnits="userSpaceOnUse"
+          x={0}
+          y={0}
           width={width}
           height={height}
         >
@@ -115,8 +139,8 @@ const Quilting = ({
             stroke="#fff"
             strokeWidth={thread * 5}
             style={{
-              animationDelay: `${run.delay}s`,
-              animationDuration: `${run.length}s`,
+              animationDelay: `${sewn.delay}s`,
+              animationDuration: `${sewn.length}s`,
             }}
           />
         </mask>
@@ -125,7 +149,7 @@ const Quilting = ({
         fill="none"
         strokeLinecap="round"
         strokeLinejoin="round"
-        mask={run === undefined ? undefined : `url(#${maskId})`}
+        mask={sewn === undefined ? undefined : `url(#${maskId})`}
       >
         <path
           d={path}
@@ -458,6 +482,129 @@ export const PatchworkHero = ({ height }: { height: number }) => {
         quiltingRun={{ delay: 0.5, length: 1.8 }}
       />
     </div>
+  );
+};
+
+const COLLECTION_PAD = 8;
+const COLLECTION_GAP = 6;
+const COLLECTION_BINDING = 2;
+const COLLECTION_CAPTION = 20;
+const COLLECTION_MAX_BLOCK = 16;
+const COLLECTION_MIN_BLOCK = 5;
+
+/** How many quilts of this block size fit the space, and how many to a line. */
+const collectionFit = (
+  block: number,
+  width: number,
+  height: number
+): { perLine: number; lines: number } => {
+  const tileWidth = 3 * block + 2 * COLLECTION_BINDING;
+  const tileHeight = TERNS_PER_BOARD * block + 2 * COLLECTION_BINDING;
+  return {
+    perLine: Math.max(
+      0,
+      Math.floor((width + COLLECTION_GAP) / (tileWidth + COLLECTION_GAP))
+    ),
+    lines: Math.max(
+      0,
+      Math.floor((height + COLLECTION_GAP) / (tileHeight + COLLECTION_GAP))
+    ),
+  };
+};
+
+/**
+ * The player's quilts: every finished puzzle as its small quilt, laid out on the cutting mat
+ * newest first, with the quilt of the puzzle on screen marked. The quilts are drawn as large as
+ * lets them all fit; when even the smallest size cannot hold them all, the newest are shown and
+ * the caption says how many more there are.
+ */
+export const PatchworkCollection = ({
+  puzzles,
+  today,
+  width,
+  height,
+}: CollectionProps) => {
+  const app = useApp();
+  const inner = {
+    width: width - 2 * COLLECTION_PAD,
+    height: height - 2 * COLLECTION_PAD - COLLECTION_CAPTION,
+  };
+  let block = COLLECTION_MAX_BLOCK;
+  let fit = collectionFit(block, inner.width, inner.height);
+  while (
+    block > COLLECTION_MIN_BLOCK &&
+    fit.perLine * fit.lines < puzzles.length
+  ) {
+    block -= 1;
+    fit = collectionFit(block, inner.width, inner.height);
+  }
+  const shown = puzzles.slice(0, fit.perLine * fit.lines);
+  const more = puzzles.length - shown.length;
+  const count = `${puzzles.length} ${puzzles.length === 1 ? 'quilt' : 'quilts'}`;
+  return (
+    <div className="collection-mat" style={{ padding: COLLECTION_PAD }}>
+      <p className="collection-caption" style={{ height: COLLECTION_CAPTION }}>
+        {puzzles.length === 0
+          ? 'Finish a puzzle to sew your first quilt.'
+          : more > 0
+            ? `${count} · the newest ${shown.length}`
+            : `${count} · newest first`}
+      </p>
+      <ul
+        className="collection-quilts"
+        style={{
+          gap: COLLECTION_GAP,
+          gridTemplateColumns: `repeat(${Math.max(1, Math.min(fit.perLine, shown.length))}, auto)`,
+        }}
+      >
+        {shown.map((puzzle) => {
+          const name =
+            puzzle.number > 0
+              ? `${app.name} #${puzzle.number}, ${formatPuzzleDate(puzzle.date)}`
+              : formatPuzzleDate(puzzle.date);
+          const label = `${name}: ${formatTime(puzzle.timeMs)}`;
+          return (
+            <li
+              key={puzzle.date}
+              role="img"
+              aria-label={label}
+              title={label}
+              data-today={puzzle.date === today}
+            >
+              <div aria-hidden="true">
+                <Quilt
+                  found={puzzle.found}
+                  cols={3}
+                  block={block}
+                  binding={COLLECTION_BINDING}
+                />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+};
+
+/** The admin tool that tries the quilting patterns on whatever quilts are on screen. */
+export const PatternPicker = () => {
+  const { pattern } = usePatternChoice();
+  const options = [null, ...QUILTING_PATTERNS];
+  return (
+    <fieldset className="pattern-picker">
+      <legend>Quilting pattern</legend>
+      {options.map((option) => (
+        <button
+          key={option ?? 'own'}
+          type="button"
+          aria-pressed={option === pattern}
+          onClick={() => choosePattern(option)}
+        >
+          {option ?? 'by day'}
+        </button>
+      ))}
+    </fieldset>
   );
 };
 

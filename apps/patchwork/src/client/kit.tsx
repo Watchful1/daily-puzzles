@@ -3,11 +3,13 @@ import type { GameKit } from '../../../../common/client/kit.ts';
 import { QUILT_LOOK } from '../../../../common/client/logic/looks.ts';
 import {
   PatchItem,
+  PatchworkCollection,
   PatchworkFigure,
   PatchworkHero,
   PatchworkPlayArea,
   PatchworkPreview,
   PatchworkRecord,
+  PatternPicker,
   QUILT_FINISH_MS,
 } from './PatchworkPlayArea.tsx';
 
@@ -23,6 +25,8 @@ export const PATCHWORK_KIT: GameKit = {
       Hero: PatchworkHero,
       Figure: PatchworkFigure,
       Record: PatchworkRecord,
+      collection: { name: 'Quilts', View: PatchworkCollection },
+      AdminTools: PatternPicker,
       Preview: PatchworkPreview,
       rulesNote: (app) =>
         `Every ${app.match} you find is sewn into the quilt, and the patches stay on the table.`,

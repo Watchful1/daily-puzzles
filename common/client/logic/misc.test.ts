@@ -120,6 +120,7 @@ const INIT_EXTRA = {
   challenges: [],
   challengesLeft: 3,
   challengedBy: [],
+  admin: false,
 };
 
 void test('leaderboard shows all ten rows and the pinned player when they fit', () => {

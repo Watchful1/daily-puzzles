@@ -140,6 +140,8 @@ export type InitResponse = {
   challengesLeft: number;
   /** Players who have challenged the viewer on this puzzle, oldest first. Empty when logged out. */
   challengedBy: IncomingChallenge[];
+  /** True for the few players who get the in-app admin tools (see POST /api/admin/...). */
+  admin: boolean;
 };
 
 /** One challenge the player sent, from the sender's point of view. */
@@ -298,6 +300,20 @@ export type ChallengeResponse = {
   /** The player's challenges on this puzzle after this one, as in InitResponse. */
   challenges: ChallengeInfo[];
   challengesLeft: number;
+};
+
+/**
+ * POST /api/admin/reset, POST /api/admin/sample-history, POST /api/admin/clear-sample-history
+ * The in-app admin tools, each acting on the caller's own data only. Anyone who is not an admin
+ * (see InitResponse.admin) gets HTTP 401 `unauthorized`.
+ * - `reset` removes the caller's attempt on this post's puzzle, as the moderator menu item does.
+ * - `sample-history` adds made-up finished puzzles to the caller's collection, on the days before
+ *   the first puzzle (numbers 0 and below), so the collection can be seen full. They are in no
+ *   leaderboard and no statistic. Safe to repeat.
+ * - `clear-sample-history` removes them again.
+ */
+export type AdminResponse = {
+  status: 'ok';
 };
 
 /**

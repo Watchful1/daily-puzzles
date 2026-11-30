@@ -2,7 +2,7 @@
 // board are drawn. Everything else on screen is common to the apps.
 import { createContext, useContext } from 'react';
 import type { ComponentType } from 'react';
-import type { CardId, TernIds } from '../shared/api.ts';
+import type { CardId, FinishedPuzzle, TernIds } from '../shared/api.ts';
 import type { AppInfo } from '../shared/apps.ts';
 import type { Card } from '../shared/cards.ts';
 import type { GameState } from './logic/gameState.ts';
@@ -41,6 +41,16 @@ export type RecordProps = {
   height: number;
 };
 
+export type CollectionProps = {
+  /** The puzzles the player has finished, newest first. */
+  puzzles: readonly FinishedPuzzle[];
+  /** The date of the puzzle on screen. */
+  today: string;
+  /** The space to fill, in px. Nothing may overflow it. */
+  width: number;
+  height: number;
+};
+
 export type LookKit = {
   /** The look's wording and colours. */
   look: Look;
@@ -66,6 +76,13 @@ export type LookKit = {
    * rather than as a list of rows.
    */
   Record?: ComponentType<RecordProps>;
+  /**
+   * The player's finished puzzles as the look draws them, with the name of their tab on the
+   * results screen ("Quilts"). Without it the results screen has no such tab.
+   */
+  collection?: { name: string; View: ComponentType<CollectionProps> };
+  /** Extra tools for the in-app admin panel, if the look has any. */
+  AdminTools?: ComponentType;
   /** A tiny picture of the look for the look switch, `height` px tall. */
   Preview: ComponentType<{ height: number }>;
   /** A sentence added to the written rules about playing, if the look needs one. */

@@ -15,6 +15,7 @@ import type { Screen } from '../logic/screen.ts';
 import { initialScreen, reconcileScreen } from '../logic/screen.ts';
 import { timerFromServer } from '../logic/timer.ts';
 import { reportAppReady, reportJourneyEvent } from '../telemetry.ts';
+import { AdminPanel } from './AdminPanel.tsx';
 import { HowToPlay } from './HowToPlay.tsx';
 import { Modal } from './Modal.tsx';
 import { PlaySession } from './PlaySession.tsx';
@@ -27,6 +28,8 @@ type GameRootProps = {
   receivedAt: number;
   /** Loads the state from the server again at once. */
   onRefresh: () => void;
+  /** Loads everything again and starts from the first screen, after an admin tool changed it. */
+  onRestart: () => void;
 };
 
 /**
@@ -38,7 +41,12 @@ type GameRootProps = {
  * comes back to that result; once logged in, the ready screen names the unranked time until the
  * ranked attempt starts.
  */
-export const GameRoot = ({ init, receivedAt, onRefresh }: GameRootProps) => {
+export const GameRoot = ({
+  init,
+  receivedAt,
+  onRefresh,
+  onRestart,
+}: GameRootProps) => {
   const app = useApp();
   const [kept, setKept] = useState(() => readLoggedOutResult(init.puzzle.date));
   const [screen, setScreen] = useState<Screen>(() =>
@@ -52,6 +60,8 @@ export const GameRoot = ({ init, receivedAt, onRefresh }: GameRootProps) => {
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   const [howTo, setHowTo] = useState(false);
+  // Counts the admin's requests to have the puzzle solved; the play session acts on each.
+  const [solveRequests, setSolveRequests] = useState(0);
   const { puzzle, username } = init;
 
   // The first screen is up and playable.
@@ -146,6 +156,7 @@ export const GameRoot = ({ init, receivedAt, onRefresh }: GameRootProps) => {
         found={screen.session.found}
         foundAtMs={screen.session.foundAtMs}
         timer={screen.session.timer}
+        solveRequests={solveRequests}
         onHowTo={openHowTo}
         onLogin={promptLogin}
       />
@@ -169,6 +180,16 @@ export const GameRoot = ({ init, receivedAt, onRefresh }: GameRootProps) => {
   return (
     <>
       {content}
+      {init.admin && (
+        <AdminPanel
+          onSolve={
+            screen.kind === 'play'
+              ? () => setSolveRequests((count) => count + 1)
+              : null
+          }
+          onRestart={onRestart}
+        />
+      )}
       {howTo && (
         <Modal title="How to play" onClose={() => setHowTo(false)}>
           <HowToPlay onClose={() => setHowTo(false)} />

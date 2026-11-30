@@ -191,6 +191,7 @@ const initWith = (patch: Partial<InitResponse>): InitResponse => ({
   challenges: [],
   challengesLeft: 3,
   challengedBy: [],
+  admin: false,
   ...patch,
 });
 

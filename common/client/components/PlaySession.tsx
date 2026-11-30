@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { CardId, InitResponse, TernIds } from '../../shared/api.ts';
+import { findTerns, ternKey } from '../../shared/cards.ts';
 import { useApp } from '../hooks/useApp.ts';
 import { useFinishShown } from '../hooks/useFinishShown.ts';
 import { useGame } from '../hooks/useGame.ts';
@@ -29,9 +30,15 @@ type PlaySessionProps = {
   found: readonly TernIds[];
   foundAtMs: readonly (number | null)[];
   timer: Timer;
+  /** Each increase has the rows still missing found one after another (an admin tool). */
+  solveRequests?: number;
   onHowTo: () => void;
   onLogin: () => void;
 };
+
+/** The pace of the admin's solver: between two taps, and between two rows. */
+const SOLVE_TAP_MS = 140;
+const SOLVE_ROW_MS = 950;
 
 /**
  * The player's first attempt: ranked when logged in, local-only otherwise. When the look has
@@ -46,6 +53,7 @@ export const PlaySession = ({
   found,
   foundAtMs,
   timer,
+  solveRequests = 0,
   onHowTo,
   onLogin,
 }: PlaySessionProps) => {
@@ -65,6 +73,33 @@ export const PlaySession = ({
       onFinished({ terns, foundAtMs: finalSplits, result });
     }
   }, [result, terns, finalSplits, onFinished]);
+
+  // The solver taps as a player would, so the sounds, the animations and the server see a
+  // normal game. It first puts back anything picked up.
+  const latest = useRef(game.state);
+  useEffect(() => {
+    latest.current = game.state;
+  });
+  const { tap } = game;
+  useEffect(() => {
+    if (solveRequests === 0) return;
+    const { found: have, selected } = latest.current;
+    const missing = findTerns(board).filter(
+      (tern) => !have.some((other) => ternKey(other) === ternKey(tern))
+    );
+    const timeouts = selected.map((card) => setTimeout(() => tap(card), 0));
+    missing.forEach((tern, row) => {
+      tern.forEach((card, i) => {
+        timeouts.push(
+          setTimeout(
+            () => tap(card),
+            100 + row * SOLVE_ROW_MS + i * SOLVE_TAP_MS
+          )
+        );
+      });
+    });
+    return () => timeouts.forEach(clearTimeout);
+  }, [solveRequests, board, tap]);
 
   let action: StatusAction | undefined;
   if (game.queueStatus === 'failed') {

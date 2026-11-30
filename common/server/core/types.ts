@@ -10,10 +10,16 @@ export type Deps = {
   now: () => number;
   /** What the game asks Reddit to do as the app. */
   reddit: AppActions;
+  /** The usernames, in lower case, that get the in-app admin tools. Nobody when left out. */
+  admins?: readonly string[];
 };
 
 /** A signed-in Reddit user. `id` keys their data; `name` is shown on leaderboards. */
 export type Player = { id: string; name: string };
+
+/** True if the player may use the in-app admin tools. */
+export const isAdmin = (deps: Deps, player: Player | null): boolean =>
+  player !== null && (deps.admins ?? []).includes(player.name.toLowerCase());
 
 /** Which puzzle a post is for. */
 export type PuzzleRef = { date: string; number: number };

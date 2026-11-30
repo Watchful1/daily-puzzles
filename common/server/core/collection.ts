@@ -27,7 +27,7 @@ export const getCollection = async (
   const entries = await deps.store.zLowest(doneKey(player.id), limit);
   const read = await Promise.all(
     entries.map(async (entry): Promise<FinishedPuzzle | null> => {
-      const puzzle = { date: entry.member, number: -entry.score };
+      const puzzle = { date: entry.member, number: 0 - entry.score };
       const stored = await readAttempt(deps, puzzle, player.id);
       if (!stored || stored.timeMs === null) return null;
       return {

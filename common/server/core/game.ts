@@ -57,6 +57,7 @@ import type { CommentPoster } from './redditActions.ts';
 import { readStanding } from './standing.ts';
 import type { StoreOp } from './store.ts';
 import { fail, succeed } from './types.ts';
+import { isAdmin } from './types.ts';
 import type { Deps, Failure, Player, PuzzleRef, Result } from './types.ts';
 
 const DELETED_NAME = '[deleted]';
@@ -210,6 +211,7 @@ export const getInit = async (
       challenges: [],
       challengesLeft: 0,
       challengedBy: [],
+      admin: false,
     };
   }
   const [stored, stats, joined, outgoing, incoming] = await Promise.all([
@@ -250,6 +252,7 @@ export const getInit = async (
     challenges: await toChallengeInfo(deps, outgoing),
     challengesLeft: challengesLeft(outgoing),
     challengedBy: await toIncomingChallenges(deps, incoming),
+    admin: isAdmin(deps, player),
   };
 };
 

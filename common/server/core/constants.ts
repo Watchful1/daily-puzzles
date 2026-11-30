@@ -15,3 +15,9 @@ export const MAX_RAW_MESSAGE_LENGTH = 2000;
 
 /** The most finished puzzles one collection request returns. */
 export const COLLECTION_LIMIT = 60;
+
+/** The Reddit usernames, in lower case, that get the in-app admin tools on Reddit. */
+export const ADMIN_USERNAMES: readonly string[] = ['watchful1'];
+
+/** How many sample puzzles the admin tool adds to a collection. */
+export const SAMPLE_HISTORY_COUNT = 30;

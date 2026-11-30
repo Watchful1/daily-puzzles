@@ -29,6 +29,7 @@ const init = (username: string | null): InitResponse => ({
   challenges: [],
   challengesLeft: 3,
   challengedBy: [],
+  admin: false,
 });
 
 void test('a kept result reads back for its own puzzle only', () => {

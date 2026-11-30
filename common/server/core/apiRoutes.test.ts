@@ -33,6 +33,7 @@ void test('a full game: init, start, batched guesses, leaderboard, share', async
     challenges: [],
     challengesLeft: 3,
     challengedBy: [],
+    admin: false,
   });
 
   const start = await send('POST', '/start', { user: 'alice', body: {} });
@@ -178,6 +179,7 @@ void test('a logged-out guess is 401, and logged-out init has no player', async 
     challenges: [],
     challengesLeft: 0,
     challengedBy: [],
+    admin: false,
   });
 });
 
@@ -262,4 +264,41 @@ void test('the collection lists the puzzles the player has finished', async () =
   const loggedOut = await send('GET', '/collection');
   assert.equal(loggedOut.status, 200);
   assert.deepEqual(loggedOut.json, { puzzles: [] });
+});
+
+void test('the admin tools are for admins only and act on the caller', async () => {
+  const { send } = await setupApi({ admins: ['alice'] });
+  for (const path of [
+    '/admin/reset',
+    '/admin/sample-history',
+    '/admin/clear-sample-history',
+  ]) {
+    assert.equal((await send('POST', path, { user: 'bob' })).status, 401);
+    assert.equal((await send('POST', path)).status, 401);
+  }
+  const init = await send('GET', '/init', { user: 'Alice' });
+  assert.ok(isRecord(init.json) && init.json['admin'] === true);
+  const other = await send('GET', '/init', { user: 'bob' });
+  assert.ok(isRecord(other.json) && other.json['admin'] === false);
+
+  const added = await send('POST', '/admin/sample-history', { user: 'alice' });
+  assert.deepEqual(added.json, { status: 'ok' });
+  const full = await send('GET', '/collection', { user: 'alice' });
+  assert.ok(isRecord(full.json) && Array.isArray(full.json['puzzles']));
+  assert.equal(full.json['puzzles'].length, 30);
+  assert.deepEqual((await send('GET', '/collection', { user: 'bob' })).json, {
+    puzzles: [],
+  });
+
+  await send('POST', '/admin/clear-sample-history', { user: 'alice' });
+  assert.deepEqual((await send('GET', '/collection', { user: 'alice' })).json, {
+    puzzles: [],
+  });
+
+  // Reset puts a started attempt back to not started.
+  await send('POST', '/start', { user: 'alice', body: {} });
+  await send('POST', '/admin/reset', { user: 'alice' });
+  const after = await send('GET', '/init', { user: 'alice' });
+  assert.ok(isRecord(after.json));
+  assert.deepEqual(after.json['attempt'], { status: 'not_started' });
 });

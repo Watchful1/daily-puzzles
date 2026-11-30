@@ -18,9 +18,12 @@ export type Sent = { status: number; json: unknown };
 
 /**
  * An /api app over the in-memory store with today's post created. The player comes from the
- * `x-user` header. `pinnedComment: false` leaves the post without a pinned comment.
+ * `x-user` header. `pinnedComment: false` leaves the post without a pinned comment; `admins`
+ * are the usernames that get the admin tools.
  */
-export const setupApi = async (options: { pinnedComment?: boolean } = {}) => {
+export const setupApi = async (
+  options: { pinnedComment?: boolean; admins?: readonly string[] } = {}
+) => {
   const clock = { now: START };
   const app = createFakeApp();
   const user = createFakeUser();
@@ -29,6 +32,7 @@ export const setupApi = async (options: { pinnedComment?: boolean } = {}) => {
     store: createMemoryStore(),
     now: () => clock.now,
     reddit: app.actions,
+    admins: options.admins ?? [],
   };
   const created = await ensureDailyPost(deps, {
     createPost: () => Promise.resolve('t3_test'),

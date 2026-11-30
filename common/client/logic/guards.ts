@@ -1,7 +1,9 @@
 // Runtime checks for everything the server sends, so a malformed response becomes an error
 // instead of a crash further in.
 import type {
+  AdminResponse,
   ChallengeResponse,
+  CollectionResponse,
   ErrorCode,
   ErrorResponse,
   GuessResponse,
@@ -161,7 +163,8 @@ export const isInitResponse: Guard<InitResponse> = (
   isChallengeList(value['challenges']) &&
   isCount(value['challengesLeft']) &&
   Array.isArray(value['challengedBy']) &&
-  value['challengedBy'].every(isIncomingChallenge);
+  value['challengedBy'].every(isIncomingChallenge) &&
+  typeof value['admin'] === 'boolean';
 
 export const isStartResponse: Guard<StartResponse> = (
   value
@@ -210,6 +213,24 @@ export const isShareResponse: Guard<ShareResponse> = (
 export const isJoinResponse: Guard<JoinResponse> = (
   value
 ): value is JoinResponse => isRecord(value) && value['status'] === 'ok';
+
+export const isAdminResponse: Guard<AdminResponse> = (
+  value
+): value is AdminResponse => isRecord(value) && value['status'] === 'ok';
+
+const isFinishedPuzzle = (value: unknown): boolean =>
+  isRecord(value) &&
+  typeof value['date'] === 'string' &&
+  isNumber(value['number']) &&
+  isNumber(value['timeMs']) &&
+  hasFoundAndSplits(value);
+
+export const isCollectionResponse: Guard<CollectionResponse> = (
+  value
+): value is CollectionResponse =>
+  isRecord(value) &&
+  Array.isArray(value['puzzles']) &&
+  value['puzzles'].every(isFinishedPuzzle);
 
 export const isChallengeResponse: Guard<ChallengeResponse> = (
   value
