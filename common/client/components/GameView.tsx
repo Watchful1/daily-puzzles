@@ -10,6 +10,7 @@ import type { StatusMessage } from '../logic/status.ts';
 import type { Timer } from '../logic/timer.ts';
 import { lookKitById, useKit } from '../kit.ts';
 import { Button } from './Button.tsx';
+import { MuteButton } from './MuteButton.tsx';
 import { TimerDisplay } from './TimerDisplay.tsx';
 
 export type StatusAction = { label: string; onClick: () => void };
@@ -112,6 +113,7 @@ export const GameView = ({
           className={`flex items-center gap-1 ${showsOwnTimer ? 'ml-auto' : ''}`}
         >
           {headerAction}
+          <MuteButton />
           <Button size="compact" onClick={onHowTo} aria-label="How to play">
             <span className="flex items-center gap-1">
               <span aria-hidden="true" className="text-lg leading-none">

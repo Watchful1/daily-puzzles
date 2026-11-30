@@ -9,8 +9,10 @@ import type {
   Attempt,
   ChallengeInfo,
   ChallengeResponse,
+  CollectionResponse,
   Completion,
   ErrorResponse,
+  FinishedPuzzle,
   GuessResponse,
   Histogram,
   IncomingChallenge,
@@ -181,6 +183,16 @@ const leaderboard = objectWith<Leaderboard>({
   totalPlayers: isInteger,
   standing,
 });
+const finishedPuzzle = objectWith<FinishedPuzzle>({
+  date: isString,
+  number: isInteger,
+  timeMs: isNumber,
+  found: terns,
+  foundAtMs: splits,
+});
+const collectionResponse = objectWith<CollectionResponse>({
+  puzzles: arrayOf(finishedPuzzle),
+});
 const shareResponse = objectWith<ShareResponse>({ status: literal('ok') });
 const joinResponse = objectWith<JoinResponse>({ status: literal('ok') });
 const challengeResponse = objectWith<ChallengeResponse>({
@@ -302,6 +314,23 @@ void test('real /api responses match src/shared/api.ts', async () => {
     'leaderboard (logged out)',
     leaderboard,
     (await send('GET', '/leaderboard')).json
+  );
+
+  const collection = await send('GET', '/collection', { user: 'alice' });
+  assert.equal(collection.status, 200);
+  conforms('collection', collectionResponse, collection.json);
+  assert.ok(isRecord(collection.json));
+  assert.ok(Array.isArray(collection.json['puzzles']));
+  assert.equal(collection.json['puzzles'].length, 1);
+  conforms(
+    'collection (nothing finished)',
+    collectionResponse,
+    (await send('GET', '/collection', { user: 'bob' })).json
+  );
+  conforms(
+    'collection (logged out)',
+    collectionResponse,
+    (await send('GET', '/collection')).json
   );
 
   const stale = await send('POST', '/share', {

@@ -55,7 +55,7 @@ const say = (line: string): void => {
 const appActions: AppActions = {
   setPlayedFlair: (username, played) => {
     say(
-      `[flair] u/${username}: ${played > 0 ? playedFlairText(played) : '(cleared)'}`
+      `[flair] u/${username}: ${played > 0 ? playedFlairText(appInfo, played) : '(cleared)'}`
     );
     return Promise.resolve();
   },

@@ -4,8 +4,15 @@ import type { TernIds } from '../../shared/api.ts';
 import { findTerns } from '../../shared/cards.ts';
 import { generateBoard } from '../../shared/puzzle.ts';
 import { resetAttempt } from './admin.ts';
+import { getCollection } from './collection.ts';
 import { getInit, getLeaderboard, startAttempt, submitGuess } from './game.ts';
-import { attemptKey, leaderboardKey, metaKey, statsKey } from './keys.ts';
+import {
+  attemptKey,
+  doneKey,
+  leaderboardKey,
+  metaKey,
+  statsKey,
+} from './keys.ts';
 import { createFakeApp } from './fakeReddit.ts';
 import { createMemoryStore } from './memoryStore.ts';
 import type { Deps, Player, PuzzleRef } from './types.ts';
@@ -279,4 +286,27 @@ void test('reset leaves the flair alone for an unfinished attempt and survives a
   const result = await resetAttempt(env.deps, puzzle, bob.id);
   assert.equal(result.status, 'reset');
   assert.equal((await statsOf(env, bob)).played, 0);
+});
+
+void test('reset removes the puzzle from the collection and leaves the others', async () => {
+  const env = setup();
+  await finish(env, alice, puzzleFor(2), 10_000);
+  await finish(env, alice, puzzleFor(3), 10_000);
+  await finish(env, bob, puzzleFor(3), 10_000);
+
+  await resetAttempt(env.deps, puzzleFor(3), alice.id);
+  assert.equal(
+    await env.store.zScore(doneKey(alice.id), puzzleFor(3).date),
+    undefined
+  );
+  const numbers = async (player: Player): Promise<number[]> =>
+    (await getCollection(env.deps, { player })).puzzles.map(
+      (puzzle) => puzzle.number
+    );
+  assert.deepEqual(await numbers(alice), [2]);
+  assert.deepEqual(await numbers(bob), [3]);
+
+  // Finishing it again puts it back.
+  await finish(env, alice, puzzleFor(3), 10_000);
+  assert.deepEqual(await numbers(alice), [3, 2]);
 });

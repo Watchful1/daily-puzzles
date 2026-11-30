@@ -4,9 +4,11 @@ import { QUILT_LOOK } from '../../../../common/client/logic/looks.ts';
 import {
   PatchItem,
   PatchworkFigure,
+  PatchworkHero,
   PatchworkPlayArea,
   PatchworkPreview,
   PatchworkRecord,
+  QUILT_FINISH_MS,
 } from './PatchworkPlayArea.tsx';
 
 export const PATCHWORK_KIT: GameKit = {
@@ -16,6 +18,9 @@ export const PATCHWORK_KIT: GameKit = {
       Item: PatchItem,
       PlayArea: PatchworkPlayArea,
       showsOwnTimer: false,
+      machineSounds: true,
+      finishMs: QUILT_FINISH_MS,
+      Hero: PatchworkHero,
       Figure: PatchworkFigure,
       Record: PatchworkRecord,
       Preview: PatchworkPreview,

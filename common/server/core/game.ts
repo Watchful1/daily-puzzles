@@ -34,6 +34,7 @@ import {
 import { MAX_TRANSACTION_ATTEMPTS } from './constants.ts';
 import {
   attemptKey,
+  doneKey,
   joinedKey,
   leaderboardKey,
   nameIdsKey,
@@ -452,7 +453,8 @@ const responseFromStored = async (
 
 /**
  * Records a batch of terns (oldest first) in one pass and at most one transaction. A batch that
- * records the sixth tern also completes the attempt: time, leaderboard entry, name and stats.
+ * records the sixth tern also completes the attempt: time, leaderboard entry, the player's index
+ * of finished puzzles, name and stats.
  */
 export const submitGuess = async (
   deps: Deps,
@@ -591,6 +593,12 @@ export const submitGuess = async (
           key: leaderboard,
           member: player.id,
           score: leaderboardScore(timeMs, finishOrder),
+        },
+        {
+          kind: 'zAdd',
+          key: doneKey(player.id),
+          member: puzzle.date,
+          score: -puzzle.number,
         },
         { kind: 'hSet', key: namesKey, fields: { [player.id]: player.name } },
         {

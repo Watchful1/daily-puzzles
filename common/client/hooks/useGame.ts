@@ -16,8 +16,12 @@ import type { RankedOutcome, ResultData } from '../logic/result.ts';
 import { resultFromCompletion, resultFromLocalTime } from '../logic/result.ts';
 import type { Timer } from '../logic/timer.ts';
 import { elapsedMs, resumeTimer, stopTimer } from '../logic/timer.ts';
+import { lookKitById, useKit } from '../kit.ts';
+import type { SoundName } from '../sound.ts';
+import { playSound } from '../sound.ts';
 import { reportJourneyEvent } from '../telemetry.ts';
 import { useConfirmation } from './useConfirmation.ts';
+import { useLook } from './useLook.ts';
 
 const FLASH_MS = 800;
 const NOTICE_MS = 1600;
@@ -63,8 +67,21 @@ export type GameHandle = {
   restartQueue: () => void;
 };
 
+/** The sound a tap makes, from what it changed; null when it changed nothing to hear. */
+const tapSound = (previous: GameState, next: GameState): SoundName | null => {
+  if (next.finished && !previous.finished) return 'finish';
+  if (next.found.length > previous.found.length) return 'found';
+  if (next.shaking !== null && previous.shaking === null) return 'wrong';
+  if (next.notice !== null && next.seq !== previous.seq) return 'repeat';
+  if (next.selected.length > previous.selected.length) return 'tap';
+  if (next.selected.length < previous.selected.length) return 'untap';
+  return null;
+};
+
 export const useGame = (options: UseGameOptions): GameHandle => {
   const { board, found, foundAtMs, ranked } = options;
+  const { look } = useLook();
+  const { machineSounds = false } = lookKitById(useKit(), look.id);
   const [state, setState] = useState(() =>
     initialGameState(board, found, foundAtMs)
   );
@@ -106,6 +123,10 @@ export const useGame = (options: UseGameOptions): GameHandle => {
         setTimer(updated);
       }
       if (effect && ranked) queueRef.current?.push(effect.tern, effect.atMs);
+      if (action.type === 'tap') {
+        const sound = tapSound(previous, next);
+        if (sound !== null) playSound(sound, machineSounds);
+      }
       if (ranked && action.type === 'tap') {
         if (next.found.length > previous.found.length) {
           reportJourneyEvent({ type: 'tern_found', found: next.found.length });
@@ -114,7 +135,7 @@ export const useGame = (options: UseGameOptions): GameHandle => {
         }
       }
     },
-    [ranked]
+    [ranked, machineSounds]
   );
 
   // Asks the server what it has recorded and adopts it. Resolves false if the server could not

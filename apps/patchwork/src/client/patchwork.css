@@ -1,7 +1,7 @@
 /* The Patchwork board: loose patches on a cutting mat, and the quilt they are sewn into. */
 
 .sewing-table {
-  position: relative;
+  position: absolute;
   flex: none;
   border-radius: 10px;
   background-color: #2e6b5c;
@@ -147,6 +147,61 @@
   height: 100%;
 }
 
+/*
+ * A row sewn in on the play area: copies of its three patches leave the table, straighten and
+ * shrink onto the quilt, and the row itself appears as they land. Each copy starts from the
+ * place, size and angle set inline.
+ */
+.patch-flyer {
+  position: absolute;
+  z-index: 3;
+  background: #f8f0e0;
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  animation: patch-fly 0.4s cubic-bezier(0.45, 0, 0.3, 1) forwards;
+}
+
+.patch-flyer svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes patch-fly {
+  to {
+    translate: 0 0;
+    scale: 1;
+    rotate: 0deg;
+    box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  }
+}
+
+.quilt[data-live='true'] .quilt-row.slot-in {
+  animation: tern-slot-in 0.2s ease-out 0.36s backwards;
+}
+
+/* The quilting: stitches over the whole quilt, uncovered from their start when they are sewn. */
+.quilting {
+  position: absolute;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.quilting-run {
+  stroke-dasharray: 1;
+  animation: quilting-run 1.7s linear backwards;
+}
+
+@keyframes quilting-run {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 /* A block not sewn yet: bare backing cloth with the seam chalked on. */
 .quilt-gap {
   background: #e9dfc8;
@@ -241,6 +296,13 @@
 @media (prefers-reduced-motion: reduce) {
   .patch-btn {
     transition: none;
+  }
+  .patch-flyer {
+    display: none;
+  }
+  .quilt[data-live='true'] .quilt-row.slot-in,
+  .quilting-run {
+    animation: none;
   }
   .patch-btn[data-repeat='true'],
   .quilt-row[data-repeat='true'] {

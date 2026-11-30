@@ -37,6 +37,9 @@
 //                                          challenges sent to this username
 //   tern:stats:<userId>            hash    played, bestTimeMs, streak, bestStreak,
 //                                          lastStreakNumber (last puzzle that counted to the streak)
+//   tern:done:<userId>             zset    member = puzzle date of a puzzle the player finished,
+//                                          score = minus the puzzle number (so the lowest score is
+//                                          the newest puzzle); written with the completion
 //
 // Dates are puzzle dates (see puzzleDateAt in src/shared/puzzle.ts), as YYYY-MM-DD.
 // User ids are Reddit account ids such as t2_abc.
@@ -50,6 +53,7 @@ export const attemptKey = (date: string, userId: string): string =>
   `tern:attempt:${date}:${userId}`;
 export const leaderboardKey = (date: string): string => `tern:lb:${date}`;
 export const statsKey = (userId: string): string => `tern:stats:${userId}`;
+export const doneKey = (userId: string): string => `tern:done:${userId}`;
 export const nameIdsKey = 'tern:ids';
 export const avatarsKey = 'tern:avatars';
 export const joinedKey = 'tern:joined';

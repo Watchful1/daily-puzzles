@@ -13,6 +13,7 @@ import {
 import {
   attemptKey,
   datesKey,
+  doneKey,
   leaderboardKey,
   metaKey,
   namesKey,
@@ -811,6 +812,8 @@ void test('deleteUserData removes one user everywhere and leaves others', async 
   }
   assert.deepEqual(await env.store.hGetAll(statsKey(alice.id)), {});
   assert.equal(await env.store.hGet(namesKey, alice.id), undefined);
+  assert.equal(await env.store.zCard(doneKey(alice.id)), 0);
+  assert.equal(await env.store.zCard(doneKey(bob.id)), 1);
 
   const board = await getLeaderboard(env.deps, {
     player: null,

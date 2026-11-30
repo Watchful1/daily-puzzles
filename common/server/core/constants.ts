@@ -12,3 +12,6 @@ export const STANDING_MAX_ENTRIES = 3000;
 
 /** The longest raw request message the server looks at before cleaning it. */
 export const MAX_RAW_MESSAGE_LENGTH = 2000;
+
+/** The most finished puzzles one collection request returns. */
+export const COLLECTION_LIMIT = 60;

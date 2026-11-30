@@ -225,6 +225,30 @@ export type GuessResponse = {
 /** GET /api/leaderboard */
 export type LeaderboardResponse = Leaderboard;
 
+/** One puzzle the player has finished, as stored: the result never changes afterwards. */
+export type FinishedPuzzle = {
+  /** The puzzle's date, as YYYY-MM-DD; the board is generated from it. */
+  date: string;
+  /** The puzzle's number, as in PuzzleInfo. */
+  number: number;
+  /** The player's ranked time. */
+  timeMs: number;
+  /** The six terns, in the order the player found them. */
+  found: TernIds[];
+  /** Split time of each tern in `found`, or null if unknown. The last equals `timeMs`. */
+  foundAtMs: (number | null)[];
+};
+
+/**
+ * GET /api/collection
+ * Every puzzle the player has finished, newest first, up to the 60 newest. Empty for a
+ * logged-out visitor. It is the same for every post, but like the other endpoints it is only
+ * answered for a post that has a puzzle.
+ */
+export type CollectionResponse = {
+  puzzles: FinishedPuzzle[];
+};
+
 /**
  * POST /api/share
  * Comments the player's result on the post, as the player, as a reply to the app's stickied

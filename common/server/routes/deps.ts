@@ -1,5 +1,5 @@
 import type { AppInfo } from '../../shared/apps.ts';
-import { appActions } from '../reddit.ts';
+import { createAppActions } from '../reddit.ts';
 import { redisStore } from '../core/redisStore.ts';
 import type { Deps } from '../core/types.ts';
 
@@ -8,5 +8,5 @@ export const createDeps = (app: AppInfo): Deps => ({
   app,
   store: redisStore,
   now: () => Date.now(),
-  reddit: appActions,
+  reddit: createAppActions(app),
 });

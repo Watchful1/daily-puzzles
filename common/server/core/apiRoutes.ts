@@ -5,6 +5,7 @@ import type { Context } from 'hono';
 import type {
   ErrorCode,
   ChallengeResponse,
+  CollectionResponse,
   ErrorResponse,
   GuessResponse,
   InitResponse,
@@ -13,6 +14,7 @@ import type {
   ShareResponse,
   StartResponse,
 } from '../../shared/api.ts';
+import { getCollection } from './collection.ts';
 import {
   getInit,
   getLeaderboard,
@@ -149,6 +151,19 @@ export const createApi = (
       );
     } catch (error) {
       return serverError(c, 'Leaderboard', error);
+    }
+  });
+
+  api.get('/collection', async (c) => {
+    try {
+      const scope = await resolve(c);
+      const request = await readRequest(scope);
+      if (isFailure(request)) return failed(c, request);
+      return c.json<CollectionResponse>(
+        await getCollection(scope.deps, { player: request.player })
+      );
+    } catch (error) {
+      return serverError(c, 'Collection', error);
     }
   });
 

@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AREA_GAP, quiltLayout, quiltSize, tableSize } from './quiltLayout.ts';
+import {
+  AREA_GAP,
+  areaPlaces,
+  patchPlace,
+  quiltLayout,
+  quiltSize,
+  rowPlace,
+  tableSize,
+} from './quiltLayout.ts';
 
 const AREAS: readonly (readonly [number, number])[] = [
   [740, 420],
@@ -42,4 +50,35 @@ void test('a narrow area puts the quilt under the table, six strips across', () 
 
 void test('an area too small for anything gives no layout', () => {
   assert.equal(quiltLayout(60, 60).patch, 0);
+});
+
+void test('the table and the quilt sit inside their box without overlapping', () => {
+  for (const [width, height] of AREAS) {
+    const layout = quiltLayout(width, height);
+    const places = areaPlaces(layout);
+    const table = tableSize(layout);
+    const quilt = quiltSize(layout);
+    assert.ok(places.width <= width && places.height <= height);
+    for (const [place, size] of [
+      [places.table, table],
+      [places.quilt, quilt],
+    ] as const) {
+      assert.ok(place.x >= 0 && place.x + size.width <= places.width);
+      assert.ok(place.y >= 0 && place.y + size.height <= places.height);
+    }
+    const apart =
+      layout.arrangement === 'beside'
+        ? places.quilt.x - (places.table.x + table.width)
+        : places.quilt.y - (places.table.y + table.height);
+    assert.equal(apart, AREA_GAP);
+  }
+});
+
+void test('patches lie four to a line and rows fill the quilt a line at a time', () => {
+  assert.deepEqual(patchPlace(0, 50), { x: 8, y: 8 });
+  assert.deepEqual(patchPlace(5, 50), { x: 66, y: 66 });
+  assert.deepEqual(patchPlace(11, 50), { x: 182, y: 124 });
+  assert.deepEqual(rowPlace(4, 3, 20), { x: 0, y: 80 });
+  assert.deepEqual(rowPlace(3, 6, 20), { x: 60, y: 20 });
+  assert.deepEqual(rowPlace(4, 6, 20), { x: 0, y: 40 });
 });

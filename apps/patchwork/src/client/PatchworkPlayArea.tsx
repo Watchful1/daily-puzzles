@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { CSSProperties } from 'react';
 import type { TernIds } from '../../../../common/shared/api.ts';
 import { upperFirst } from '../../../../common/shared/apps.ts';
@@ -23,16 +24,25 @@ import {
   describeSplitRow,
   formatSplit,
 } from '../../../../common/client/logic/splits.ts';
+import { FINISH_RUN, FOUND_RUN } from '../../../../common/client/sound.ts';
 import { QuiltBlock } from './QuiltBlock.tsx';
 import {
-  AREA_GAP,
   QUILT_BINDING,
-  TABLE_GAP,
-  TABLE_PAD,
+  areaPlaces,
+  patchPlace,
   quiltLayout,
   quiltSize,
+  rowPlace,
   tableSize,
 } from './quiltLayout.ts';
+import { quiltingPath, quiltingPattern } from './quilting.ts';
+
+/**
+ * How long the play area takes to show a finished quilt: the last row is sewn in, then the
+ * quilting runs over the whole quilt in time with the machine in the finish sound.
+ */
+export const QUILT_FINISH_MS =
+  (FINISH_RUN.delay + FINISH_RUN.length) * 1000 + 250;
 
 /** One patch drawn on its own, for mini items, the tutorial and the examples. */
 export const PatchItem = ({
@@ -52,10 +62,92 @@ export const PatchItem = ({
 
 /** How far each patch on the table is turned, in degrees, by its place on the board. */
 const TILTS: readonly number[] = [-4, 3, -2, 5, 2, -5, 4, -3, -1, 3, -4, 2];
-const TABLE_COLS = 4;
+
+/** When the quilting is sewn, from the moment it is drawn, in seconds. */
+type Run = { delay: number; length: number };
+
+type QuiltingProps = {
+  rows: readonly TernIds[];
+  /** The size of the quilt's blocks together, and of one block, in px. */
+  width: number;
+  height: number;
+  block: number;
+  /** How far in from the quilt's corner the blocks start: the binding. */
+  inset: number;
+  /** Given, the stitches are sewn across the quilt over this time; without it they are there. */
+  run?: Run | undefined;
+};
+
+/**
+ * The quilting over a quilt: one line of stitches in the quilt's pattern, with a faint shadow
+ * where the thread pulls the cloth in. When it is sewn, a mask uncovers the line from its start.
+ */
+const Quilting = ({
+  rows,
+  width,
+  height,
+  block,
+  inset,
+  run,
+}: QuiltingProps) => {
+  const maskId = `quilting-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
+  const path = quiltingPath(quiltingPattern(rows), width, height, block);
+  const thread = Math.max(0.6, block / 40);
+  return (
+    <svg
+      aria-hidden="true"
+      className="quilting"
+      viewBox={`0 0 ${width} ${height}`}
+      style={{ left: inset, top: inset, width, height }}
+    >
+      {run !== undefined && (
+        <mask
+          id={maskId}
+          maskUnits="userSpaceOnUse"
+          width={width}
+          height={height}
+        >
+          <path
+            className="quilting-run"
+            d={path}
+            pathLength={1}
+            fill="none"
+            stroke="#fff"
+            strokeWidth={thread * 5}
+            style={{
+              animationDelay: `${run.delay}s`,
+              animationDuration: `${run.length}s`,
+            }}
+          />
+        </mask>
+      )}
+      <g
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        mask={run === undefined ? undefined : `url(#${maskId})`}
+      >
+        <path
+          d={path}
+          stroke="rgba(50, 32, 16, 0.3)"
+          strokeWidth={thread * 1.5}
+          transform={`translate(0 ${(thread * 0.7).toFixed(2)})`}
+        />
+        <path
+          d={path}
+          stroke="rgba(255, 250, 240, 0.9)"
+          strokeWidth={thread}
+          strokeDasharray={`${(thread * 2.6).toFixed(2)} ${(thread * 2).toFixed(2)}`}
+        />
+      </g>
+    </svg>
+  );
+};
 
 type QuiltProps = {
   found: readonly TernIds[];
+  /** How many rows the quilt has room for; the six of a puzzle unless given. */
+  slots?: number;
   /** Blocks per line: 3 puts the six rows under each other, 6 puts them two to a line. */
   cols: 3 | 6;
   block: number;
@@ -64,11 +156,16 @@ type QuiltProps = {
   repeated?: TernIds | null;
   /** The time each row was found at; given, each row's name says its time. */
   foundAtMs?: readonly (number | null)[];
+  /** True on the play area, where a new row waits for its patches to arrive from the table. */
+  live?: boolean;
+  /** Given, the quilting of a full quilt is sewn over this time instead of being there at once. */
+  quiltingRun?: Run | undefined;
 };
 
 /**
  * The quilt: six rows of three blocks. A row found is sewn in with its three patches; the rest
- * is bare backing. Each row is a list item that says what it holds.
+ * is bare backing. Each row is a list item that says what it holds. Once every row is in, the
+ * quilt is quilted: stitches run over the whole of it.
  */
 const Quilt = ({
   found,
@@ -77,10 +174,14 @@ const Quilt = ({
   binding,
   repeated = null,
   foundAtMs,
+  slots = TERNS_PER_BOARD,
+  live = false,
+  quiltingRun,
 }: QuiltProps) => {
   const app = useApp();
   const { palette } = usePalette();
-  const rows = Array.from({ length: TERNS_PER_BOARD }, (_, i) => found[i]);
+  const rows = Array.from({ length: slots }, (_, i) => found[i]);
+  const lines = (slots * 3) / cols;
   const name = upperFirst(app.match);
   const repeatedKey = repeated === null ? null : ternKey(repeated);
   const rowName = (row: TernIds, i: number): string =>
@@ -98,6 +199,7 @@ const Quilt = ({
     <ol
       aria-label={`${upperFirst(app.matches)} sewn into the quilt`}
       className="quilt"
+      data-live={live}
       style={{
         padding: binding,
         gridTemplateColumns: `repeat(${cols / 3}, auto)`,
@@ -129,6 +231,18 @@ const Quilt = ({
               ))}
         </li>
       ))}
+      {found.length >= slots && (
+        <li aria-hidden="true" className="contents">
+          <Quilting
+            rows={found}
+            width={cols * block}
+            height={lines * block}
+            block={block}
+            inset={binding}
+            run={quiltingRun}
+          />
+        </li>
+      )}
     </ol>
   );
 };
@@ -148,56 +262,111 @@ export const PatchworkPlayArea = ({
   if (layout.patch <= 0) return null;
   const table = tableSize(layout);
   const quilt = quiltSize(layout);
-  const place = (index: number): CSSProperties => ({
-    left: TABLE_PAD + (index % TABLE_COLS) * (layout.patch + TABLE_GAP),
-    top:
-      TABLE_PAD + Math.floor(index / TABLE_COLS) * (layout.patch + TABLE_GAP),
-    width: layout.patch,
-    height: layout.patch,
-    rotate: `${TILTS[index % TILTS.length] ?? 0}deg`,
-  });
+  const places = areaPlaces(layout);
+  const place = (index: number): CSSProperties => {
+    const { x, y } = patchPlace(index, layout.patch);
+    return {
+      left: x,
+      top: y,
+      width: layout.patch,
+      height: layout.patch,
+      rotate: `${TILTS[index % TILTS.length] ?? 0}deg`,
+    };
+  };
+  // The row found last, while its patches are on their way to the quilt.
+  const newest = state.found.at(-1);
+  const sewing =
+    state.flash !== null &&
+    newest !== undefined &&
+    state.flash.every((id) => newest.includes(id))
+      ? newest
+      : null;
+  const slot = rowPlace(state.found.length - 1, layout.quiltCols, layout.block);
+  // A copy of each patch starts where the patch lies on the table and ends as a block of the row.
+  const flight = (id: number, block: number): CSSProperties => {
+    const index = state.board.indexOf(id);
+    const from = patchPlace(index, layout.patch);
+    const left = places.quilt.x + QUILT_BINDING + slot.x + block * layout.block;
+    const top = places.quilt.y + QUILT_BINDING + slot.y;
+    const across =
+      places.table.x + from.x + layout.patch / 2 - (left + layout.block / 2);
+    const down =
+      places.table.y + from.y + layout.patch / 2 - (top + layout.block / 2);
+    return {
+      left,
+      top,
+      width: layout.block,
+      height: layout.block,
+      translate: `${across}px ${down}px`,
+      scale: `${layout.patch / layout.block}`,
+      rotate: `${TILTS[index % TILTS.length] ?? 0}deg`,
+      animationDuration: `${FOUND_RUN.delay}s`,
+    };
+  };
   return (
-    <div
-      className={`flex min-h-0 min-w-0 flex-1 items-center justify-center ${layout.arrangement === 'beside' ? 'flex-row' : 'flex-col'}`}
-      style={{ gap: AREA_GAP }}
-    >
+    <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center">
       <div
-        role="group"
-        aria-label="Patches on the table"
-        className="sewing-table"
-        style={{ width: table.width, height: table.height }}
+        className="relative flex-none"
+        style={{ width: places.width, height: places.height }}
       >
-        {state.board.map((id, index) => {
-          const selected = state.selected.includes(id);
-          return (
-            <button
-              key={id}
-              type="button"
-              className="patch-btn"
-              style={
-                selected ? { ...place(index), rotate: '0deg' } : place(index)
-              }
-              aria-label={describeItem(QUILT_LOOK, cardFromId(id), palette)}
-              aria-pressed={selected}
-              data-selected={selected}
-              data-flash={state.flash?.includes(id) ?? false}
-              data-shake={state.shaking?.includes(id) ?? false}
-              data-repeat={state.noticeTern?.includes(id) ?? false}
-              onClick={() => onTap(id)}
-            >
-              <QuiltBlock card={cardFromId(id)} />
-            </button>
-          );
-        })}
-      </div>
-      <div className="flex-none" style={quilt}>
-        <Quilt
-          found={state.found}
-          cols={layout.quiltCols}
-          block={layout.block}
-          binding={QUILT_BINDING}
-          repeated={state.noticeTern}
-        />
+        <div
+          role="group"
+          aria-label="Patches on the table"
+          className="sewing-table"
+          style={{
+            left: places.table.x,
+            top: places.table.y,
+            width: table.width,
+            height: table.height,
+          }}
+        >
+          {state.board.map((id, index) => {
+            const selected = state.selected.includes(id);
+            return (
+              <button
+                key={id}
+                type="button"
+                className="patch-btn"
+                style={
+                  selected ? { ...place(index), rotate: '0deg' } : place(index)
+                }
+                aria-label={describeItem(QUILT_LOOK, cardFromId(id), palette)}
+                aria-pressed={selected}
+                data-selected={selected}
+                data-flash={state.flash?.includes(id) ?? false}
+                data-shake={state.shaking?.includes(id) ?? false}
+                data-repeat={state.noticeTern?.includes(id) ?? false}
+                onClick={() => onTap(id)}
+              >
+                <QuiltBlock card={cardFromId(id)} />
+              </button>
+            );
+          })}
+        </div>
+        <div
+          className="absolute"
+          style={{ left: places.quilt.x, top: places.quilt.y, ...quilt }}
+        >
+          <Quilt
+            found={state.found}
+            cols={layout.quiltCols}
+            block={layout.block}
+            binding={QUILT_BINDING}
+            repeated={state.noticeTern}
+            live
+            quiltingRun={FINISH_RUN}
+          />
+        </div>
+        {sewing?.map((id, block) => (
+          <div
+            key={`${ternKey(sewing)}:${id}`}
+            aria-hidden="true"
+            className="patch-flyer"
+            style={flight(id, block)}
+          >
+            <QuiltBlock card={cardFromId(id)} />
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -259,6 +428,35 @@ export const PatchworkFigure = ({ terns, size }: FigureProps) => {
   return (
     <div aria-hidden="true" className="flex justify-center">
       <Quilt found={terns} cols={3} block={block} binding={binding} />
+    </div>
+  );
+};
+
+/** Four rows that show the game without giving away any day's board. */
+const HERO_ROWS: readonly TernIds[] = [
+  [0, 31, 62],
+  [5, 32, 59],
+  [4, 34, 55],
+  [2, 3, 7],
+];
+const HERO_BINDING = 6;
+
+/**
+ * A picture of the game for the ready screen: a small quilt of four rows, quilted as it appears.
+ */
+export const PatchworkHero = ({ height }: { height: number }) => {
+  const block = Math.floor((height - 2 * HERO_BINDING) / 2);
+  if (block <= 0) return null;
+  return (
+    <div aria-hidden="true" className="flex justify-center">
+      <Quilt
+        found={HERO_ROWS}
+        slots={HERO_ROWS.length}
+        cols={6}
+        block={block}
+        binding={HERO_BINDING}
+        quiltingRun={{ delay: 0.5, length: 1.8 }}
+      />
     </div>
   );
 };

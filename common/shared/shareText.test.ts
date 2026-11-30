@@ -238,8 +238,11 @@ void test('the app replies by outcome', () => {
 });
 
 void test('the flair text', () => {
-  assert.equal(playedFlairText(1), '🎴 1 played');
-  assert.equal(playedFlairText(12), '🎴 12 played');
+  assert.equal(playedFlairText(TERN, 1), '🎴 1 played');
+  assert.equal(playedFlairText(TERN, 12), '🎴 12 played');
+  assert.equal(playedFlairText(PATCHWORK, 1), '🧵 1 quilt');
+  assert.equal(playedFlairText(PATCHWORK, 2), '🧵 2 quilts');
+  assert.equal(playedFlairText(PATCHWORK, 12), '🧵 12 quilts');
 });
 
 void test('the share and challenge comments use the app\x27s name and word', () => {

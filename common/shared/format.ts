@@ -227,5 +227,5 @@ export const challengeReplyText = (input: {
 };
 
 /** The user flair that shows how many puzzles a player has finished. */
-export const playedFlairText = (played: number): string =>
-  `🎴 ${played} played`;
+export const playedFlairText = (app: AppInfo, played: number): string =>
+  app.flairText(played);

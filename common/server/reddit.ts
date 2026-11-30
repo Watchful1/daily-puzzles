@@ -1,6 +1,7 @@
 // The parts of the server that talk to Reddit. Core game logic never imports this file.
 import { context, reddit } from '@devvit/web/server';
 import { isT1, isT3 } from '@devvit/web/shared';
+import type { AppInfo } from '../shared/apps.ts';
 import type { PostCreator } from './core/puzzles.ts';
 import type { AppActions, UserActions } from './core/redditActions.ts';
 import type { Player } from './core/types.ts';
@@ -56,7 +57,7 @@ export const redditPostCreator: PostCreator = {
  * What the app does as itself. The flair calls need the app account to be a moderator of the
  * subreddit with the flair permission, and user flair enabled on the subreddit.
  */
-export const appActions: AppActions = {
+export const createAppActions = (app: AppInfo): AppActions => ({
   setPlayedFlair: async (username, played) => {
     const subredditName = context.subredditName;
     if (played <= 0) {
@@ -66,7 +67,7 @@ export const appActions: AppActions = {
     await reddit.setUserFlair({
       subredditName,
       username,
-      text: playedFlairText(played),
+      text: playedFlairText(app, played),
     });
   },
   replyAsApp: async ({ parentCommentId, text }) => {
@@ -81,7 +82,7 @@ export const appActions: AppActions = {
   },
   userExists: async (username) =>
     (await reddit.getUserByUsername(username)) !== undefined,
-};
+});
 
 /**
  * What the app does as the current user (needs the SUBMIT_COMMENT and SUBSCRIBE_TO_SUBREDDIT

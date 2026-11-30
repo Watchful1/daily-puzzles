@@ -17,6 +17,8 @@ export type AppInfo = {
    * and are left out of the rules. Empty when all four properties vary.
    */
   fixed: Partial<Card>;
+  /** The user flair of a player who has finished `played` puzzles (1 or more). */
+  flairText: (played: number) => string;
 };
 
 export const TERN: AppInfo = {
@@ -26,6 +28,7 @@ export const TERN: AppInfo = {
   matches: 'terns',
   items: 'cards',
   fixed: {},
+  flairText: (played) => `🎴 ${played} played`,
 };
 
 export const PATCHWORK: AppInfo = {
@@ -36,6 +39,7 @@ export const PATCHWORK: AppInfo = {
   items: 'patches',
   // Every patch is one solid layer: shape, colour and fabric decide a row.
   fixed: { count: 0 },
+  flairText: (played) => `🧵 ${played} ${played === 1 ? 'quilt' : 'quilts'}`,
 };
 
 export const APPS: readonly AppInfo[] = [TERN, PATCHWORK];

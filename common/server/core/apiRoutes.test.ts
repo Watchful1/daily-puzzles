@@ -224,3 +224,42 @@ void test('a request without a post id is a 400', async () => {
   const response = await app.request('/init');
   assert.equal(response.status, 400);
 });
+
+void test('the collection lists the puzzles the player has finished', async () => {
+  const { clock, send } = await setupApi();
+  const empty = await send('GET', '/collection', { user: 'alice' });
+  assert.equal(empty.status, 200);
+  assert.deepEqual(empty.json, { puzzles: [] });
+
+  await send('POST', '/start', { user: 'alice', body: {} });
+  clock.now += 42_000;
+  const terns = findTerns(generateBoard(TERN, DATE));
+  const atMs = [5000, 9000, 20_000, 30_000, 35_000, 41_000];
+  const finish = await send('POST', '/guess', {
+    user: 'alice',
+    body: { terns, atMs },
+  });
+  assert.equal(finish.status, 200);
+
+  const collection = await send('GET', '/collection', { user: 'alice' });
+  assert.equal(collection.status, 200);
+  assert.deepEqual(collection.json, {
+    puzzles: [
+      {
+        date: DATE,
+        number: 1,
+        timeMs: 42_000,
+        found: terns,
+        foundAtMs: [5000, 9000, 20_000, 30_000, 35_000, 42_000],
+      },
+    ],
+  });
+
+  // Another player and a logged-out visitor have none.
+  assert.deepEqual((await send('GET', '/collection', { user: 'bob' })).json, {
+    puzzles: [],
+  });
+  const loggedOut = await send('GET', '/collection');
+  assert.equal(loggedOut.status, 200);
+  assert.deepEqual(loggedOut.json, { puzzles: [] });
+});

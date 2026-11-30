@@ -3,7 +3,7 @@ import type { IncomingChallenge } from '../../shared/api.ts';
 import { useFocusOnMount } from '../hooks/useFocusOnMount.ts';
 import { useApp } from '../hooks/useApp.ts';
 import { useLook } from '../hooks/useLook.ts';
-import { useKit } from '../kit.ts';
+import { lookKitById, useKit } from '../kit.ts';
 import { useViewport } from '../hooks/useViewport.ts';
 import { incomingReadyLine } from '../logic/challenges.ts';
 import { ternDefinition, playersLine } from '../logic/copy.ts';
@@ -13,6 +13,7 @@ import { markTutorialSeen, readTutorialSeen } from '../logic/tutorialSeen.ts';
 import { Button } from './Button.tsx';
 import { ItemView } from './ItemView.tsx';
 import { Modal } from './Modal.tsx';
+import { MuteButton } from './MuteButton.tsx';
 import { LookSwitch } from './LookSwitch.tsx';
 import { TutorialPlayer } from './TutorialPlayer.tsx';
 
@@ -43,13 +44,17 @@ const BASE_HEIGHT = 300;
 const LOOK_HEIGHT = 72;
 const PALETTE_HEIGHT = 68;
 const EXAMPLE_HEIGHT = 60;
+/** Height of the look's picture of the game, and the space it takes with the gap under it. */
+const HERO_HEIGHT = 92;
+const HERO_SPACE = HERO_HEIGHT + 8;
 /** Height of one example item in a look whose items are not wide cards, in pixels. */
 const ROUND_EXAMPLE_HEIGHT = 56;
 
 /**
- * The first screen: what the puzzle is, a short how-to and a Play button. It never scrolls, so the
- * Look switch (with the colours under it), the example and the longer rules (behind "How to
- * play") appear only when the web view is tall enough. The board stays hidden until Play is pressed.
+ * The first screen, which is also what the post shows in a feed: what the puzzle is, a short
+ * how-to and a Play button. It never scrolls, so the look's picture of the game, the Look switch
+ * (with the colours under it), the example and the longer rules (behind "How to play") appear
+ * only when the web view is tall enough. The board stays hidden until Play is pressed.
  */
 export const ReadyScreen = ({
   title,
@@ -87,12 +92,16 @@ export const ReadyScreen = ({
     (challengeLine === null ? 0 : 1);
   const spare = height - BASE_HEIGHT - notes * NOTE_HEIGHT;
   const showDefinition = spare >= -20;
-  // In order of priority: the Look control, the colours under it, then the example.
+  // In order of priority: the Look control, the colours under it, the picture, then the example.
+  const { Hero } = lookKitById(kit, look.id);
   const lookHeight = kit.looks.length > 1 ? LOOK_HEIGHT : 0;
   const paletteHeight = look.usesPalette ? PALETTE_HEIGHT : 0;
   const showLook = lookHeight + paletteHeight > 0 && spare >= lookHeight;
   const showColours = spare >= lookHeight + paletteHeight;
-  const showExample = spare >= lookHeight + paletteHeight + EXAMPLE_HEIGHT;
+  const heroSpace = Hero === undefined ? 0 : HERO_SPACE;
+  const showHero = spare >= lookHeight + paletteHeight + heroSpace;
+  const showExample =
+    spare >= lookHeight + paletteHeight + heroSpace + EXAMPLE_HEIGHT;
   return (
     <div className="mx-auto flex h-full max-w-lg flex-col gap-2 p-3">
       <header className="text-center">
@@ -146,6 +155,7 @@ export const ReadyScreen = ({
         </p>
       )}
 
+      {Hero !== undefined && showHero && <Hero height={HERO_HEIGHT} />}
       {showDefinition && (
         <p className="text-center text-sm">{ternDefinition(app, look.nouns)}</p>
       )}
@@ -184,6 +194,7 @@ export const ReadyScreen = ({
         <Button size="compact" onClick={onHowTo}>
           How to play
         </Button>
+        <MuteButton />
       </div>
       {showLook && <LookSwitch compact withPalette={showColours} />}
 

@@ -50,6 +50,15 @@ export type LookKit = {
   PlayArea: ComponentType<PlayAreaProps>;
   /** Whether the play area shows the timer and the found count itself, so the header leaves them out. */
   showsOwnTimer: boolean;
+  /** Whether a sewing machine runs in the sounds of a match found and of the puzzle finished. */
+  machineSounds?: boolean;
+  /**
+   * How long the play area takes to show the finished puzzle, in ms, when it has something to
+   * show (Patchwork quilts the whole quilt). The results wait this long, or until a tap.
+   */
+  finishMs?: number;
+  /** A picture of the game for the ready screen, `height` px tall, if the look has one. */
+  Hero?: ComponentType<{ height: number }>;
   /** A picture of the finished puzzle for the results card, if the look has one. */
   Figure?: ComponentType<FigureProps>;
   /**

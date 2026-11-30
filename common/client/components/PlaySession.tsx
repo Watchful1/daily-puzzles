@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
 import type { CardId, InitResponse, TernIds } from '../../shared/api.ts';
 import { useApp } from '../hooks/useApp.ts';
+import { useFinishShown } from '../hooks/useFinishShown.ts';
 import { useGame } from '../hooks/useGame.ts';
 import { useLook } from '../hooks/useLook.ts';
 import { usePalette } from '../hooks/usePalette.ts';
+import { lookKitById, useKit } from '../kit.ts';
 import type { ResultData } from '../logic/result.ts';
 import { gameStatus } from '../logic/status.ts';
 import type { Timer } from '../logic/timer.ts';
@@ -31,7 +33,10 @@ type PlaySessionProps = {
   onLogin: () => void;
 };
 
-/** The player's first attempt: ranked when logged in, local-only otherwise. */
+/**
+ * The player's first attempt: ranked when logged in, local-only otherwise. When the look has
+ * something to show for a finished puzzle, the results wait until the play area has shown it.
+ */
 export const PlaySession = ({
   init,
   receivedAt,
@@ -50,8 +55,11 @@ export const PlaySession = ({
   const { look } = useLook();
   const { palette } = usePalette();
   const game = useGame({ board, found, foundAtMs, timer, ranked });
+  const { finishMs = 0 } = lookKitById(useKit(), look.id);
+  const finishShown = useFinishShown(game.state.finished, finishMs);
 
-  const { result, terns, foundAtMs: finalSplits } = game;
+  const { terns, foundAtMs: finalSplits } = game;
+  const result = finishShown ? game.result : null;
   useEffect(() => {
     if (result !== null) {
       onFinished({ terns, foundAtMs: finalSplits, result });
@@ -65,13 +73,13 @@ export const PlaySession = ({
     action = { label: 'Retry now', onClick: game.retryNow };
   }
 
-  if (game.result) {
+  if (result !== null) {
     return (
       <ResultsFlow
         board={board}
         terns={game.terns}
         foundAtMs={game.foundAtMs}
-        result={game.result}
+        result={result}
         init={init}
         receivedAt={receivedAt}
         onRefresh={onRefresh}

@@ -3,7 +3,13 @@
 import { bestEffort } from './bestEffort.ts';
 import { MAX_TRANSACTION_ATTEMPTS } from './constants.ts';
 import { readAttempt, readStats, statsFields } from './game.ts';
-import { attemptKey, leaderboardKey, namesKey, statsKey } from './keys.ts';
+import {
+  attemptKey,
+  doneKey,
+  leaderboardKey,
+  namesKey,
+  statsKey,
+} from './keys.ts';
 import type { StoreOp } from './store.ts';
 import type { Deps, PuzzleRef } from './types.ts';
 
@@ -34,8 +40,8 @@ const updateFlair = async (
 
 /**
  * Removes a user's attempt on one puzzle: the attempt record (found terns and their split times,
- * completion, shared flag) and their leaderboard entry, in one transaction. A finished attempt also rolls the
- * stats back: `played` goes down by one and, if this puzzle was the last one that counted
+ * completion, shared flag), their leaderboard entry and the puzzle's entry in their index of
+ * finished puzzles, in one transaction. A finished attempt also rolls the stats back: `played` goes down by one and, if this puzzle was the last one that counted
  * towards the streak, the streak steps back by one.
  *
  * `bestTimeMs` and `bestStreak` cannot be recomputed from what is stored, so they keep their
@@ -74,6 +80,7 @@ export const resetAttempt = async (
         const ops: StoreOp[] = [
           { kind: 'del', key: attempt },
           { kind: 'zRem', key: leaderboard, member: userId },
+          { kind: 'zRem', key: doneKey(userId), member: puzzle.date },
         ];
         if (wasCompleted) {
           const before = await readStats(deps, userId);

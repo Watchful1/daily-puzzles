@@ -96,3 +96,54 @@ export const quiltSize = (
   width: quiltSpan(layout.quiltCols, layout.block),
   height: quiltSpan(18 / layout.quiltCols, layout.block),
 });
+
+export type Place = { x: number; y: number };
+
+/**
+ * The box that holds the table and the quilt with the gap between them, and where each sits in
+ * it: side by side or one above the other, each centred across the other way.
+ */
+export const areaPlaces = (
+  layout: QuiltLayout
+): { width: number; height: number; table: Place; quilt: Place } => {
+  const table = tableSize(layout);
+  const quilt = quiltSize(layout);
+  if (layout.arrangement === 'beside') {
+    const height = Math.max(table.height, quilt.height);
+    return {
+      width: table.width + AREA_GAP + quilt.width,
+      height,
+      table: { x: 0, y: (height - table.height) / 2 },
+      quilt: { x: table.width + AREA_GAP, y: (height - quilt.height) / 2 },
+    };
+  }
+  const width = Math.max(table.width, quilt.width);
+  return {
+    width,
+    height: table.height + AREA_GAP + quilt.height,
+    table: { x: (width - table.width) / 2, y: 0 },
+    quilt: { x: (width - quilt.width) / 2, y: table.height + AREA_GAP },
+  };
+};
+
+/** Where the patch at `index` on the board lies on the table, from the table's corner. */
+export const patchPlace = (index: number, patch: number): Place => ({
+  x: TABLE_PAD + (index % TABLE_COLS) * (patch + TABLE_GAP),
+  y: TABLE_PAD + Math.floor(index / TABLE_COLS) * (patch + TABLE_GAP),
+});
+
+/**
+ * Where the first block of row `row` is sewn in, from the corner of the quilt's blocks (inside
+ * the binding). Rows fill the quilt a line at a time, one or two to a line.
+ */
+export const rowPlace = (
+  row: number,
+  quiltCols: 3 | 6,
+  block: number
+): Place => {
+  const perLine = quiltCols / 3;
+  return {
+    x: (row % perLine) * 3 * block,
+    y: Math.floor(row / perLine) * block,
+  };
+};
