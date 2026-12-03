@@ -17,7 +17,7 @@ import {
   normalizeTern,
   ternKey,
 } from '../../shared/cards.ts';
-import { LEADERBOARD_SIZE } from '../../shared/constants.ts';
+import { LEADERBOARD_SIZE, MAX_TIME_MS } from '../../shared/constants.ts';
 import { shareCommentText } from '../../shared/format.ts';
 import { nextPuzzleAt } from '../../shared/puzzle.ts';
 import { readAvatars, refreshAvatar } from './avatars.ts';
@@ -36,6 +36,7 @@ import {
   attemptKey,
   doneKey,
   joinedKey,
+  mutedKey,
   leaderboardKey,
   nameIdsKey,
   namesKey,
@@ -211,13 +212,15 @@ export const getInit = async (
       challenges: [],
       challengesLeft: 0,
       challengedBy: [],
+      muted: null,
       admin: false,
     };
   }
-  const [stored, stats, joined, outgoing, incoming] = await Promise.all([
+  const [stored, stats, joined, muted, outgoing, incoming] = await Promise.all([
     readAttempt(deps, puzzle, player.id),
     readStats(deps, player.id),
     store.hGet(joinedKey, player.id),
+    store.hGet(mutedKey, player.id),
     readOutgoing(deps, puzzle, player.id),
     readIncoming(deps, puzzle, player.name),
   ]);
@@ -252,6 +255,7 @@ export const getInit = async (
     challenges: await toChallengeInfo(deps, outgoing),
     challengesLeft: challengesLeft(outgoing),
     challengedBy: await toIncomingChallenges(deps, incoming),
+    muted: muted === undefined ? null : muted === '1',
     admin: isAdmin(deps, player),
   };
 };
@@ -540,7 +544,10 @@ export const submitGuess = async (
         box.step = { kind: 'nothing_new', plan: next };
         return null;
       }
-      const elapsedMs = Math.max(0, now() - stored.startedAt);
+      const elapsedMs = Math.min(
+        MAX_TIME_MS,
+        Math.max(0, now() - stored.startedAt)
+      );
       const completes = next.found.length >= TERNS_PER_BOARD;
       const foundAtMs = withSplits(
         stored.foundAtMs,

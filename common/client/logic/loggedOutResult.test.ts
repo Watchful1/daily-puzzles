@@ -29,6 +29,7 @@ const init = (username: string | null): InitResponse => ({
   challenges: [],
   challengesLeft: 3,
   challengedBy: [],
+  muted: null,
   admin: false,
 });
 

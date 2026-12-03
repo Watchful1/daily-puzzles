@@ -3,6 +3,7 @@ import type { AppInfo } from '../../shared/apps.ts';
 import { upperFirst } from '../../shared/apps.ts';
 import { cardFromId } from '../../shared/cards.ts';
 import type { TernIds } from '../../shared/api.ts';
+import { MAX_TIME_MS } from '../../shared/constants.ts';
 import { formatTime } from '../../shared/format.ts';
 import type { Look } from './looks.ts';
 import { describeItems } from './looks.ts';
@@ -11,9 +12,14 @@ import type { Palette } from './palette.ts';
 /** Shown in place of a split time that is not known. */
 export const UNKNOWN_SPLIT = '—';
 
-/** For example "0:12.3", or an em dash when the time is not known. */
-export const formatSplit = (ms: number | null): string =>
-  ms === null ? UNKNOWN_SPLIT : formatTime(ms);
+/** Shown in place of a split time of MAX_TIME_MS or more, where there is only room for a time. */
+export const OVER_TIME_SPLIT = '1h+';
+
+/** For example "0:12.3", "1h+" from an hour up, or an em dash when the time is not known. */
+export const formatSplit = (ms: number | null): string => {
+  if (ms === null) return UNKNOWN_SPLIT;
+  return ms >= MAX_TIME_MS ? OVER_TIME_SPLIT : formatTime(ms);
+};
 
 /** The number of characters of the longest time among `splits`. */
 export const longestSplit = (splits: readonly (number | null)[]): number =>

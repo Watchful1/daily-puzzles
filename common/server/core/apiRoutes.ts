@@ -13,6 +13,7 @@ import type {
   JoinResponse,
   LeaderboardResponse,
   ShareResponse,
+  SoundResponse,
   StartResponse,
 } from '../../shared/api.ts';
 import { addSampleHistory, clearSampleHistory, resetAttempt } from './admin.ts';
@@ -27,7 +28,8 @@ import {
 import { parseChallengeBody, parseGuessBody, parseShareBody } from './parse.ts';
 import { resolvePuzzle } from './puzzles.ts';
 import type { UserActions } from './redditActions.ts';
-import { joinSubreddit, sendChallenge } from './social.ts';
+import { joinSubreddit, saveSoundChoice, sendChallenge } from './social.ts';
+import { isRecord } from '../../shared/guards.ts';
 import { fail, isAdmin } from './types.ts';
 import type { Deps, Failure, Player, PuzzleRef } from './types.ts';
 
@@ -239,6 +241,26 @@ export const createApi = (
       return c.json<JoinResponse>(result.value);
     } catch (error) {
       return serverError(c, 'Join', error);
+    }
+  });
+
+  api.post('/sound', async (c) => {
+    try {
+      const scope = await resolve(c);
+      const request = await readRequest(scope);
+      if (isFailure(request)) return failed(c, request);
+      const body: unknown = await c.req.json().catch(() => null);
+      if (!isRecord(body) || typeof body['muted'] !== 'boolean') {
+        return failed(c, fail(400, 'bad_request', 'Send { "muted": boolean }'));
+      }
+      const result = await saveSoundChoice(scope.deps, {
+        player: request.player,
+        muted: body['muted'],
+      });
+      if (!result.ok) return failed(c, result);
+      return c.json<SoundResponse>(result.value);
+    } catch (error) {
+      return serverError(c, 'Sound', error);
     }
   });
 

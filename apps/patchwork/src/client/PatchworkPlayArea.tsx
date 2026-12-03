@@ -3,10 +3,6 @@ import type { CSSProperties } from 'react';
 import type { TernIds } from '../../../../common/shared/api.ts';
 import { upperFirst } from '../../../../common/shared/apps.ts';
 import {
-  formatPuzzleDate,
-  formatTime,
-} from '../../../../common/shared/format.ts';
-import {
   TERNS_PER_BOARD,
   cardFromId,
   ternKey,
@@ -14,22 +10,21 @@ import {
 import { useApp } from '../../../../common/client/hooks/useApp.ts';
 import { usePalette } from '../../../../common/client/hooks/usePalette.ts';
 import type {
-  CollectionProps,
   FigureProps,
   ItemProps,
   PlayAreaProps,
-  RecordProps,
 } from '../../../../common/client/kit.ts';
 import {
   QUILT_LOOK,
   describeItem,
   describeItems,
 } from '../../../../common/client/logic/looks.ts';
+import { describeSplitRow } from '../../../../common/client/logic/splits.ts';
 import {
-  describeSplitRow,
-  formatSplit,
-} from '../../../../common/client/logic/splits.ts';
-import { FINISH_RUN, FOUND_RUN } from '../../../../common/client/sound.ts';
+  FINISH_RUN,
+  FINISH_WAVE,
+  FOUND_RUN,
+} from '../../../../common/client/sound.ts';
 import { QuiltBlock } from './QuiltBlock.tsx';
 import {
   QUILT_BINDING,
@@ -40,19 +35,29 @@ import {
   rowPlace,
   tableSize,
 } from './quiltLayout.ts';
-import { choosePattern, usePatternChoice } from './patternChoice.ts';
+import { QuiltWave } from './QuiltWave.tsx';
+import {
+  FLICKS,
+  chooseFlick,
+  choosePattern,
+  usePatternChoice,
+} from './patternChoice.ts';
 import {
   QUILTING_PATTERNS,
-  quiltingPath,
+  quiltingThreads,
   quiltingPattern,
 } from './quilting.ts';
 
 /**
- * How long the play area takes to show a finished quilt: the last row is sewn in, then the
- * quilting runs over the whole quilt in time with the machine in the finish sound.
+ * How long the play area takes to show a finished quilt: the last row is sewn in, the quilting
+ * runs over the whole quilt in time with the machine in the finish sound, and the quilt is
+ * flicked so that a wave runs through it.
  */
 export const QUILT_FINISH_MS =
-  (FINISH_RUN.delay + FINISH_RUN.length) * 1000 + 250;
+  (FINISH_RUN.delay + FINISH_RUN.length + FINISH_WAVE) * 1000 + 250;
+
+/** How long one strip of the quilt takes to rise and settle as the wave passes, in seconds. */
+const WAVE_RISE = 0.34;
 
 /** One patch drawn on its own, for mini items, the tutorial and the examples. */
 export const PatchItem = ({
@@ -85,15 +90,18 @@ type QuiltingProps = {
   width: number;
   height: number;
   block: number;
-  /** How far in from the quilt's corner the blocks start: the binding. */
-  inset: number;
+  /** Where the quilt's blocks start, from the corner of the box the stitches are drawn in. */
+  left: number;
+  top: number;
   /** Given, the stitches are sewn across the quilt over this time; without it they are there. */
   run?: Run | undefined;
 };
 
 /**
- * The quilting over a quilt: one line of stitches in the quilt's pattern, with a faint shadow
- * where the thread pulls the cloth in. When it is sewn, a mask uncovers the line from its start.
+ * The quilting over a quilt: the stitches of the quilt's pattern, with a faint shadow where the
+ * thread pulls the cloth in. When it is sewn, a mask uncovers its two threads from their starts
+ * at the same time and the stitches are bright; afterwards, and on a quilt shown finished, they
+ * are only a hint.
  * A pattern chosen with the admin tool replaces the quilt's own and is sewn as it is chosen.
  */
 const Quilting = ({
@@ -101,17 +109,19 @@ const Quilting = ({
   width,
   height,
   block,
-  inset,
+  left,
+  top,
   run,
 }: QuiltingProps) => {
   const maskId = `quilting-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
   const chosen = usePatternChoice();
-  const path = quiltingPath(
+  const threads = quiltingThreads(
     chosen.pattern ?? quiltingPattern(rows),
     width,
     height,
     block
   );
+  const path = threads.join('');
   const sewn = run ?? (chosen.count > 0 ? CHOSEN_RUN : undefined);
   const thread = Math.max(0.6, block / 40);
   return (
@@ -120,7 +130,7 @@ const Quilting = ({
       aria-hidden="true"
       className="quilting"
       viewBox={`0 0 ${width} ${height}`}
-      style={{ left: inset, top: inset, width, height }}
+      style={{ left, top, width, height }}
     >
       {sewn !== undefined && (
         <mask
@@ -131,25 +141,35 @@ const Quilting = ({
           width={width}
           height={height}
         >
-          <path
-            className="quilting-run"
-            d={path}
-            pathLength={1}
-            fill="none"
-            stroke="#fff"
-            strokeWidth={thread * 5}
-            style={{
-              animationDelay: `${sewn.delay}s`,
-              animationDuration: `${sewn.length}s`,
-            }}
-          />
+          {threads.map((d, i) => (
+            <path
+              key={i}
+              className="quilting-run"
+              d={d}
+              pathLength={1}
+              fill="none"
+              stroke="#fff"
+              strokeWidth={thread * 5}
+              style={{
+                animationDelay: `${sewn.delay}s`,
+                animationDuration: `${sewn.length}s`,
+              }}
+            />
+          ))}
         </mask>
       )}
       <g
+        className="quilting-thread"
+        data-sewn={sewn !== undefined}
         fill="none"
         strokeLinecap="round"
         strokeLinejoin="round"
         mask={sewn === undefined ? undefined : `url(#${maskId})`}
+        style={
+          sewn === undefined
+            ? undefined
+            : { animationDelay: `${sewn.delay + sewn.length + 0.3}s` }
+        }
       >
         <path
           d={path}
@@ -180,18 +200,28 @@ type QuiltProps = {
   repeated?: TernIds | null;
   /** The time each row was found at; given, each row's name says its time. */
   foundAtMs?: readonly (number | null)[];
-  /** True on the play area, where a new row waits for its patches to arrive from the table. */
+  /**
+   * True on the play area, where a new row waits for its patches to arrive from the table.
+   */
   live?: boolean;
+  /** True to flick the finished quilt a strip of blocks at a time once its quilting is sewn. */
+  tileWave?: boolean;
   /** Given, the quilting of a full quilt is sewn over this time instead of being there at once. */
   quiltingRun?: Run | undefined;
 };
 
 /**
- * The quilt: six rows of three blocks. A row found is sewn in with its three patches; the rest
- * is bare backing. Each row is a list item that says what it holds. Once every row is in, the
- * quilt is quilted: stitches run over the whole of it.
+ * The quilt: six rows of three blocks. A row found is sewn in with its three patches, each
+ * drawn to its block's edges so that neighbours touch; the rest is bare backing. Each row is a
+ * list item that says what it holds. Once every row is in, the quilt is quilted: stitches run
+ * over the whole of it.
+ *
+ * With `tileWave` the finished quilt is then flicked a strip at a time: it is cut into strips
+ * across its length, blocks and stitches together, and each strip rises and settles a moment
+ * after the one before, so a wave runs from one end to the other. (The play area's usual flick
+ * is the smoother `QuiltWave`, drawn over the quilt.)
  */
-const Quilt = ({
+export const Quilt = ({
   found,
   cols,
   block,
@@ -200,12 +230,25 @@ const Quilt = ({
   foundAtMs,
   slots = TERNS_PER_BOARD,
   live = false,
+  tileWave = false,
   quiltingRun,
 }: QuiltProps) => {
   const app = useApp();
   const { palette } = usePalette();
   const rows = Array.from({ length: slots }, (_, i) => found[i]);
   const lines = (slots * 3) / cols;
+  const full = found.length >= slots;
+  // The wave runs down a quilt whose rows lie under each other, and along one that is wide.
+  const down = cols === 3;
+  const strips = down ? lines : cols;
+  const wave = tileWave && full && quiltingRun !== undefined;
+  const waveStep = (FINISH_WAVE - WAVE_RISE) / Math.max(1, strips - 1);
+  const waveAt = (strip: number): string =>
+    quiltingRun === undefined
+      ? '0s'
+      : `${quiltingRun.delay + quiltingRun.length + strip * waveStep}s`;
+  const stripOf = (row: number, place: number): number =>
+    down ? row : (row % 2) * 3 + place;
   const name = upperFirst(app.match);
   const repeatedKey = repeated === null ? null : ternKey(repeated);
   const rowName = (row: TernIds, i: number): string =>
@@ -237,13 +280,19 @@ const Quilt = ({
           aria-label={row ? rowName(row, i) : `${name} ${i + 1}: not found yet`}
         >
           {row
-            ? row.map((id) => (
+            ? row.map((id, place) => (
                 <div
                   key={id}
-                  className="quilt-block"
-                  style={{ width: block, height: block }}
+                  className={`quilt-block ${wave ? 'quilt-wave' : ''}`}
+                  style={{
+                    width: block,
+                    height: block,
+                    animationDelay: wave
+                      ? waveAt(stripOf(i, place))
+                      : undefined,
+                  }}
                 >
-                  <QuiltBlock card={cardFromId(id)} />
+                  <QuiltBlock card={cardFromId(id)} sewn />
                 </div>
               ))
             : [0, 1, 2].map((n) => (
@@ -255,16 +304,48 @@ const Quilt = ({
               ))}
         </li>
       ))}
-      {found.length >= slots && (
+      {full && !wave && (
         <li aria-hidden="true" className="contents">
           <Quilting
             rows={found}
             width={cols * block}
             height={lines * block}
             block={block}
-            inset={binding}
+            left={binding}
+            top={binding}
             run={quiltingRun}
           />
+        </li>
+      )}
+      {full && wave && (
+        <li aria-hidden="true" className="contents">
+          {Array.from({ length: strips }, (_, strip) => {
+            const x = down ? 0 : strip * block;
+            const y = down ? strip * block : 0;
+            return (
+              <div
+                key={strip}
+                className="quilting-strip quilt-wave"
+                style={{
+                  left: binding + x,
+                  top: binding + y,
+                  width: down ? cols * block : block,
+                  height: down ? block : lines * block,
+                  animationDelay: waveAt(strip),
+                }}
+              >
+                <Quilting
+                  rows={found}
+                  width={cols * block}
+                  height={lines * block}
+                  block={block}
+                  left={-x}
+                  top={-y}
+                  run={quiltingRun}
+                />
+              </div>
+            );
+          })}
         </li>
       )}
     </ol>
@@ -282,11 +363,15 @@ export const PatchworkPlayArea = ({
   height,
 }: PlayAreaProps) => {
   const { palette } = usePalette();
+  const { flick } = usePatternChoice();
   const layout = quiltLayout(width, height);
   if (layout.patch <= 0) return null;
   const table = tableSize(layout);
   const quilt = quiltSize(layout);
   const places = areaPlaces(layout);
+  const finished = state.found.length >= TERNS_PER_BOARD;
+  const clothWave = finished && flick === 'cloth';
+  const waveStart = FINISH_RUN.delay + FINISH_RUN.length;
   const place = (index: number): CSSProperties => {
     const { x, y } = patchPlace(index, layout.patch);
     return {
@@ -368,8 +453,14 @@ export const PatchworkPlayArea = ({
           })}
         </div>
         <div
-          className="absolute"
-          style={{ left: places.quilt.x, top: places.quilt.y, ...quilt }}
+          className={`absolute ${clothWave ? 'quilt-under-flick' : ''}`}
+          style={{
+            left: places.quilt.x,
+            top: places.quilt.y,
+            ...quilt,
+            animationDelay: clothWave ? `${waveStart}s` : undefined,
+            animationDuration: clothWave ? `${FINISH_WAVE}s` : undefined,
+          }}
         >
           <Quilt
             found={state.found}
@@ -378,9 +469,24 @@ export const PatchworkPlayArea = ({
             binding={QUILT_BINDING}
             repeated={state.noticeTern}
             live
+            tileWave={flick === 'tiles'}
             quiltingRun={FINISH_RUN}
           />
         </div>
+        {clothWave && (
+          <div
+            className="absolute"
+            style={{ left: places.quilt.x, top: places.quilt.y, ...quilt }}
+          >
+            <QuiltWave
+              rows={state.found}
+              cols={layout.quiltCols}
+              block={layout.block}
+              binding={QUILT_BINDING}
+              start={waveStart}
+            />
+          </div>
+        )}
         {sewing?.map((id, block) => (
           <div
             key={`${ternKey(sewing)}:${id}`}
@@ -392,55 +498,6 @@ export const PatchworkPlayArea = ({
           </div>
         ))}
       </div>
-    </div>
-  );
-};
-
-const RECORD_PAD = 10;
-const RECORD_BINDING = 8;
-const RECORD_GAP = 8;
-const RECORD_TAG_WIDTH = 58;
-const RECORD_MAX_BLOCK = 64;
-
-/**
- * The results record: the finished quilt laid out on the cutting mat, with a cloth tag beside
- * each row giving the time it was found at.
- */
-export const PatchworkRecord = ({
-  terns,
-  foundAtMs,
-  width,
-  height,
-}: RecordProps) => {
-  const frame = 2 * (RECORD_PAD + RECORD_BINDING);
-  const block = Math.min(
-    RECORD_MAX_BLOCK,
-    Math.floor((height - frame) / TERNS_PER_BOARD),
-    Math.floor((width - frame - RECORD_GAP - RECORD_TAG_WIDTH) / 3)
-  );
-  if (block <= 0) return null;
-  return (
-    <div className="record-mat" style={{ gap: RECORD_GAP }}>
-      <Quilt
-        found={terns}
-        cols={3}
-        block={block}
-        binding={RECORD_BINDING}
-        foundAtMs={foundAtMs}
-      />
-      <ol
-        aria-hidden="true"
-        className="record-tags"
-        style={{ width: RECORD_TAG_WIDTH }}
-      >
-        {terns.map((tern, i) => (
-          <li key={ternKey(tern)} style={{ height: block }}>
-            <span className="record-tag">
-              {formatSplit(foundAtMs[i] ?? null)}
-            </span>
-          </li>
-        ))}
-      </ol>
     </div>
   );
 };
@@ -485,126 +542,42 @@ export const PatchworkHero = ({ height }: { height: number }) => {
   );
 };
 
-const COLLECTION_PAD = 8;
-const COLLECTION_GAP = 6;
-const COLLECTION_BINDING = 2;
-const COLLECTION_CAPTION = 20;
-const COLLECTION_MAX_BLOCK = 16;
-const COLLECTION_MIN_BLOCK = 5;
-
-/** How many quilts of this block size fit the space, and how many to a line. */
-const collectionFit = (
-  block: number,
-  width: number,
-  height: number
-): { perLine: number; lines: number } => {
-  const tileWidth = 3 * block + 2 * COLLECTION_BINDING;
-  const tileHeight = TERNS_PER_BOARD * block + 2 * COLLECTION_BINDING;
-  return {
-    perLine: Math.max(
-      0,
-      Math.floor((width + COLLECTION_GAP) / (tileWidth + COLLECTION_GAP))
-    ),
-    lines: Math.max(
-      0,
-      Math.floor((height + COLLECTION_GAP) / (tileHeight + COLLECTION_GAP))
-    ),
-  };
-};
-
 /**
- * The player's quilts: every finished puzzle as its small quilt, laid out on the cutting mat
- * newest first, with the quilt of the puzzle on screen marked. The quilts are drawn as large as
- * lets them all fit; when even the smallest size cannot hold them all, the newest are shown and
- * the caption says how many more there are.
+ * The admin tools for the finish: which flick the next finished quilt gets, and the quilting
+ * pattern, tried on whatever quilts are on screen.
  */
-export const PatchworkCollection = ({
-  puzzles,
-  today,
-  width,
-  height,
-}: CollectionProps) => {
-  const app = useApp();
-  const inner = {
-    width: width - 2 * COLLECTION_PAD,
-    height: height - 2 * COLLECTION_PAD - COLLECTION_CAPTION,
-  };
-  let block = COLLECTION_MAX_BLOCK;
-  let fit = collectionFit(block, inner.width, inner.height);
-  while (
-    block > COLLECTION_MIN_BLOCK &&
-    fit.perLine * fit.lines < puzzles.length
-  ) {
-    block -= 1;
-    fit = collectionFit(block, inner.width, inner.height);
-  }
-  const shown = puzzles.slice(0, fit.perLine * fit.lines);
-  const more = puzzles.length - shown.length;
-  const count = `${puzzles.length} ${puzzles.length === 1 ? 'quilt' : 'quilts'}`;
-  return (
-    <div className="collection-mat" style={{ padding: COLLECTION_PAD }}>
-      <p className="collection-caption" style={{ height: COLLECTION_CAPTION }}>
-        {puzzles.length === 0
-          ? 'Finish a puzzle to sew your first quilt.'
-          : more > 0
-            ? `${count} · the newest ${shown.length}`
-            : `${count} · newest first`}
-      </p>
-      <ul
-        className="collection-quilts"
-        style={{
-          gap: COLLECTION_GAP,
-          gridTemplateColumns: `repeat(${Math.max(1, Math.min(fit.perLine, shown.length))}, auto)`,
-        }}
-      >
-        {shown.map((puzzle) => {
-          const name =
-            puzzle.number > 0
-              ? `${app.name} #${puzzle.number}, ${formatPuzzleDate(puzzle.date)}`
-              : formatPuzzleDate(puzzle.date);
-          const label = `${name}: ${formatTime(puzzle.timeMs)}`;
-          return (
-            <li
-              key={puzzle.date}
-              role="img"
-              aria-label={label}
-              title={label}
-              data-today={puzzle.date === today}
-            >
-              <div aria-hidden="true">
-                <Quilt
-                  found={puzzle.found}
-                  cols={3}
-                  block={block}
-                  binding={COLLECTION_BINDING}
-                />
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-};
-
-/** The admin tool that tries the quilting patterns on whatever quilts are on screen. */
 export const PatternPicker = () => {
-  const { pattern } = usePatternChoice();
+  const { pattern, flick } = usePatternChoice();
   const options = [null, ...QUILTING_PATTERNS];
   return (
-    <fieldset className="pattern-picker">
-      <legend>Quilting pattern</legend>
-      {options.map((option) => (
-        <button
-          key={option ?? 'own'}
-          type="button"
-          aria-pressed={option === pattern}
-          onClick={() => choosePattern(option)}
-        >
-          {option ?? 'by day'}
-        </button>
-      ))}
-    </fieldset>
+    <>
+      <fieldset className="pattern-picker">
+        <legend>Flick when finished</legend>
+        {FLICKS.map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={option === flick}
+            onClick={() => chooseFlick(option)}
+          >
+            {option}
+          </button>
+        ))}
+      </fieldset>
+      <fieldset className="pattern-picker">
+        <legend>Quilting pattern</legend>
+        {options.map((option) => (
+          <button
+            key={option ?? 'own'}
+            type="button"
+            aria-pressed={option === pattern}
+            onClick={() => choosePattern(option)}
+          >
+            {option ?? 'by day'}
+          </button>
+        ))}
+      </fieldset>
+    </>
   );
 };
 

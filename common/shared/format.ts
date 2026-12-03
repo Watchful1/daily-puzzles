@@ -2,11 +2,17 @@ import type { AppInfo } from './apps.ts';
 import { TERNS_PER_BOARD } from './cards.ts';
 import {
   MAX_MESSAGE_LENGTH,
+  MAX_TIME_MS,
   USERNAME_MAX_LENGTH,
   USERNAME_MIN_LENGTH,
 } from './constants.ts';
 
+/** What is written in place of a time of MAX_TIME_MS or more. */
+export const OVER_TIME_TEXT = 'over an hour';
+
+/** "1:23.4" for 83 456 ms, and "over an hour" from MAX_TIME_MS up. */
 export const formatTime = (ms: number): string => {
+  if (Number.isFinite(ms) && ms >= MAX_TIME_MS) return OVER_TIME_TEXT;
   const safe = Number.isFinite(ms) && ms > 0 ? ms : 0;
   const totalTenths = Math.floor(safe / 100);
   const minutes = Math.floor(totalTenths / 600);

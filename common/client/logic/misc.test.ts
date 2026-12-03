@@ -120,6 +120,7 @@ const INIT_EXTRA = {
   challenges: [],
   challengesLeft: 3,
   challengedBy: [],
+  muted: null,
   admin: false,
 };
 

@@ -39,6 +39,7 @@ const completedInit = {
   ],
   challengesLeft: 2,
   challengedBy: [{ username: 'quickfox', timeMs: 38_400, avatarUrl: null }],
+  muted: null,
   admin: false,
 };
 
@@ -132,6 +133,7 @@ void test('init challenges are validated one by one', () => {
   const incoming = (list: unknown) => ({
     ...completedInit,
     challengedBy: list,
+    muted: null,
     admin: false,
   });
   assert.equal(isInitResponse(incoming([])), true);
@@ -263,6 +265,7 @@ void test('avatarUrl is a string or null on every place that carries it, and req
     ...completedInit,
     challenges: [{ username: 'bob', result: 'won', theirTimeMs: 1, avatarUrl }],
     challengedBy: [{ username: 'quickfox', timeMs: 38_400, avatarUrl }],
+    muted: null,
     admin: false,
   });
   assert.equal(isInitResponse(withAvatar(url)), true);

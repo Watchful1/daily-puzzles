@@ -1,3 +1,4 @@
+import { MAX_TIME_MS } from '../../shared/constants.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GuessResponse, TernIds } from '../../shared/api.ts';
@@ -672,10 +673,10 @@ void test('players with the same time rank by who finished first', async () => {
   assert.equal(board.me?.timeMs, 20_000);
 });
 
-void test('the tie-break holds for a very long time behind many earlier finishers', async () => {
+void test('the tie-break holds for the longest time behind many earlier finishers', async () => {
   const env = setup();
   const puzzle = puzzleFor(3);
-  const longMs = 6e8;
+  const longMs = MAX_TIME_MS;
   const earlier = 300;
   for (let i = 0; i < earlier; i += 1) {
     await env.store.zAdd(

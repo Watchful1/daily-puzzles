@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { FinishedPuzzle } from '../../shared/api.ts';
+import type { CollectionPuzzle } from '../../shared/api.ts';
 import { errorMessage, getCollection } from '../api.ts';
 
 export type CollectionState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; puzzles: FinishedPuzzle[] };
+  | { status: 'ready'; puzzles: CollectionPuzzle[] };
 
 /**
- * Loads the puzzles the player has finished, newest first, when `enabled` (a logged-out visitor
+ * Loads the player's collection (every posted puzzle, oldest first) when `enabled` (a logged-out visitor
  * has none to load), with a retry.
  */
 export const useCollection = (

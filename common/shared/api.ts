@@ -140,6 +140,11 @@ export type InitResponse = {
   challengesLeft: number;
   /** Players who have challenged the viewer on this puzzle, oldest first. Empty when logged out. */
   challengedBy: IncomingChallenge[];
+  /**
+   * Whether the player has turned the sounds off (see POST /api/sound), so the choice follows
+   * them to every device. Null when logged out or before they have chosen.
+   */
+  muted: boolean | null;
   /** True for the few players who get the in-app admin tools (see POST /api/admin/...). */
   admin: boolean;
 };
@@ -227,12 +232,8 @@ export type GuessResponse = {
 /** GET /api/leaderboard */
 export type LeaderboardResponse = Leaderboard;
 
-/** One puzzle the player has finished, as stored: the result never changes afterwards. */
-export type FinishedPuzzle = {
-  /** The puzzle's date, as YYYY-MM-DD; the board is generated from it. */
-  date: string;
-  /** The puzzle's number, as in PuzzleInfo. */
-  number: number;
+/** A player's result on a puzzle they finished, as stored: it never changes afterwards. */
+export type FinishedResult = {
   /** The player's ranked time. */
   timeMs: number;
   /** The six terns, in the order the player found them. */
@@ -241,14 +242,27 @@ export type FinishedPuzzle = {
   foundAtMs: (number | null)[];
 };
 
+/** One puzzle in a player's collection, finished or not. */
+export type CollectionPuzzle = {
+  /** The puzzle's date, as YYYY-MM-DD; the board is generated from it. */
+  date: string;
+  /** The puzzle's number, as in PuzzleInfo. */
+  number: number;
+  /** The Reddit post the puzzle is played in, or null when it has none to open. */
+  postId: string | null;
+  /** The player's result, or null when they have not finished the puzzle. */
+  result: FinishedResult | null;
+};
+
 /**
  * GET /api/collection
- * Every puzzle the player has finished, newest first, up to the 60 newest. Empty for a
- * logged-out visitor. It is the same for every post, but like the other endpoints it is only
- * answered for a post that has a puzzle.
+ * Every puzzle that has been posted, oldest first, each with the player's result if they have
+ * finished it; when there are more than 60, the 60 newest. Empty for a logged-out visitor. It is
+ * the same for every post, but like the other endpoints it is only answered for a post that has
+ * a puzzle.
  */
 export type CollectionResponse = {
-  puzzles: FinishedPuzzle[];
+  puzzles: CollectionPuzzle[];
 };
 
 /**
@@ -300,6 +314,19 @@ export type ChallengeResponse = {
   /** The player's challenges on this puzzle after this one, as in InitResponse. */
   challenges: ChallengeInfo[];
   challengesLeft: number;
+};
+
+/**
+ * POST /api/sound
+ * Remembers whether the player has the sounds off. Logged out: HTTP 401 `unauthorized` (the
+ * choice then stays on the device only).
+ */
+export type SoundRequest = {
+  muted: boolean;
+};
+
+export type SoundResponse = {
+  status: 'ok';
 };
 
 /**

@@ -7,11 +7,17 @@ export const PATCH_GROUND = '#f8f0e0';
 
 /** The fabric colours, and the lighter tint each print mixes in. */
 const COLOURS = ['#c8463a', '#2a7f8c', '#e0a22a'] as const;
-const TINTS = ['#e2a495', '#9bbdba', '#edcd8e'] as const;
+const TINTS = ['#f2d3c8', '#c9dfdb', '#f6e6c0'] as const;
 
 const CENTRE = 50;
 /** Half the width of the outermost shape, on the 100 x 100 viewBox. */
 const RADIUS = 45;
+
+/**
+ * How far each shape reaches towards the block's edge, as a part of its radius: a diamond's
+ * points reach all the way, a square's and an octagon's flat sides stop short.
+ */
+const REACH = [1, 0.84, 0.95 * Math.cos(Math.PI / 8)] as const;
 
 type ShapeProps = { shape: Trit; radius: number; fill: string; stroke: string };
 
@@ -63,9 +69,9 @@ const SCALES: readonly (readonly [x: number, y: number, light: boolean])[] = [
   [11, -11, true],
 ];
 
-const GINGHAM_SIZE = 18;
+const GINGHAM_SIZE = 24;
 
-const THREAD = 2.3;
+const THREAD = 3.1;
 const HOUNDSTOOTH_SIZE = 8 * THREAD;
 /** The light threads of a houndstooth: a 2/2 twill of four light and four coloured threads. */
 const HOUNDSTOOTH_CELLS: readonly (readonly [x: number, y: number])[] =
@@ -76,7 +82,10 @@ const HOUNDSTOOTH_CELLS: readonly (readonly [x: number, y: number])[] =
 
 type FabricProps = { id: string; fabric: Trit; colour: string; tint: string };
 
-/** The print a patch is cut from: clamshell, gingham or houndstooth. */
+/**
+ * The print a patch is cut from: clamshell (rows of dark and pale scales), gingham (a check of
+ * the colour, a half tone and the bare ground) or houndstooth (the colour and the bare ground).
+ */
 const Fabric = ({ id, fabric, colour, tint }: FabricProps) => {
   let size: number;
   let print: ReactNode;
@@ -90,21 +99,22 @@ const Fabric = ({ id, fabric, colour, tint }: FabricProps) => {
         r={SCALE_SIZE / 2}
         fill={light ? tint : colour}
         stroke={PATCH_GROUND}
-        strokeWidth="1.7"
+        strokeWidth="2.2"
       />
     ));
   } else if (fabric === 1) {
     size = GINGHAM_SIZE;
     print = (
-      <g fill={PATCH_GROUND} opacity="0.5">
-        <rect width={GINGHAM_SIZE / 2} height={GINGHAM_SIZE} />
-        <rect width={GINGHAM_SIZE} height={GINGHAM_SIZE / 2} />
+      <g fill={PATCH_GROUND}>
+        <rect width={GINGHAM_SIZE / 2} height={GINGHAM_SIZE} opacity="0.55" />
+        <rect width={GINGHAM_SIZE} height={GINGHAM_SIZE / 2} opacity="0.55" />
+        <rect width={GINGHAM_SIZE / 2} height={GINGHAM_SIZE / 2} />
       </g>
     );
   } else {
     size = HOUNDSTOOTH_SIZE;
     print = (
-      <g fill={PATCH_GROUND} opacity="0.6">
+      <g fill={PATCH_GROUND}>
         {HOUNDSTOOTH_CELLS.map(([x, y]) => (
           <rect
             key={`${x},${y}`}
@@ -130,6 +140,13 @@ type QuiltBlockProps = {
   className?: string;
   /** What a screen reader says for the patch. Without it the patch is hidden from them. */
   label?: string | undefined;
+  /**
+   * Draws the shape large enough to reach the block's edges, as a patch is once it is sewn into
+   * the quilt, so neighbouring patches touch. Without it the shape has cloth round it.
+   */
+  sewn?: boolean;
+  /** The side to draw at, in px, for a patch placed inside another SVG. */
+  size?: number;
 };
 
 /**
@@ -137,16 +154,25 @@ type QuiltBlockProps = {
  * colour the fabric's colour, its count the layers (solid, open, or open with a filled centre)
  * and its fill the print.
  */
-export const QuiltBlock = ({ card, className, label }: QuiltBlockProps) => {
+export const QuiltBlock = ({
+  card,
+  className,
+  label,
+  sewn = false,
+  size,
+}: QuiltBlockProps) => {
   const fabricId = `fabric-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
   const colour = COLOURS[card.colour];
   const fabric = `url(#${fabricId})`;
+  const outer = sewn ? CENTRE / REACH[card.shape] : RADIUS;
   const piece = (radius: number, fill: string) => (
     <Shape shape={card.shape} radius={radius} fill={fill} stroke={colour} />
   );
   return (
     <svg
       viewBox="0 0 100 100"
+      width={size}
+      height={size}
       className={className}
       aria-hidden={label === undefined ? true : undefined}
       role={label === undefined ? undefined : 'img'}
@@ -161,10 +187,10 @@ export const QuiltBlock = ({ card, className, label }: QuiltBlockProps) => {
         />
       </defs>
       <rect width="100" height="100" fill={PATCH_GROUND} />
-      {piece(RADIUS, fabric)}
-      {card.count === 1 && piece(RADIUS * 0.52, PATCH_GROUND)}
-      {card.count === 2 && piece(RADIUS * 0.62, PATCH_GROUND)}
-      {card.count === 2 && piece(RADIUS * 0.34, fabric)}
+      {piece(outer, fabric)}
+      {card.count === 1 && piece(outer * 0.52, PATCH_GROUND)}
+      {card.count === 2 && piece(outer * 0.62, PATCH_GROUND)}
+      {card.count === 2 && piece(outer * 0.34, fabric)}
     </svg>
   );
 };

@@ -17,7 +17,7 @@ import {
 import type { StoredChallenge } from './challenges.ts';
 import { readAttempt } from './game.ts';
 import type { MessageInput } from './game.ts';
-import { joinedKey } from './keys.ts';
+import { joinedKey, mutedKey } from './keys.ts';
 import type { UserActions } from './redditActions.ts';
 import { MAX_CHALLENGES_PER_PUZZLE } from '../../shared/constants.ts';
 import { fail, succeed } from './types.ts';
@@ -190,4 +190,15 @@ export const sendChallenge = async (
     challenges: await toChallengeInfo(deps, after),
     challengesLeft: challengesLeft(after),
   });
+};
+
+/** Remembers whether the player has the sounds off, so the choice follows them to any device. */
+export const saveSoundChoice = async (
+  deps: Deps,
+  input: { player: Player | null; muted: boolean }
+): Promise<Result<{ status: 'ok' }>> => {
+  const { player } = input;
+  if (!player) return fail(401, 'unauthorized', 'Log in to save this');
+  await deps.store.hSet(mutedKey, { [player.id]: input.muted ? '1' : '0' });
+  return succeed({ status: 'ok' });
 };

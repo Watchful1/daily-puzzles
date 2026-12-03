@@ -4,6 +4,7 @@ import type { TernIds } from '../../../../common/shared/api.ts';
 import {
   QUILTING_PATTERNS,
   quiltingPath,
+  quiltingThreads,
   quiltingPattern,
 } from './quilting.ts';
 
@@ -23,7 +24,9 @@ void test('the pattern does not depend on the order the rows were found in', () 
 });
 
 void test('different quilts get different patterns', () => {
-  const seen = new Set([0, 1, 2, 3].map((n) => quiltingPattern([[n, 40, 50]])));
+  const seen = new Set(
+    QUILTING_PATTERNS.map((_, n) => quiltingPattern([[n, 40, 50]]))
+  );
   assert.equal(seen.size, QUILTING_PATTERNS.length);
 });
 
@@ -51,4 +54,13 @@ void test('every pattern stays on the quilt at every size it is drawn at', () =>
 
 void test('a quilt with no size has no stitching', () => {
   assert.equal(quiltingPath('waves', 0, 100, 20), '');
+});
+
+void test('every pattern has two threads, which together are its whole path', () => {
+  for (const pattern of QUILTING_PATTERNS) {
+    const threads = quiltingThreads(pattern, 90, 180, 30);
+    assert.equal(threads.length, 2);
+    for (const thread of threads) assert.match(thread, /^M/, pattern);
+    assert.equal(threads.join(''), quiltingPath(pattern, 90, 180, 30));
+  }
 });

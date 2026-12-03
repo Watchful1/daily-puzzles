@@ -14,6 +14,7 @@ import {
 import type { Screen } from '../logic/screen.ts';
 import { initialScreen, reconcileScreen } from '../logic/screen.ts';
 import { timerFromServer } from '../logic/timer.ts';
+import { setMuted } from '../sound.ts';
 import { reportAppReady, reportJourneyEvent } from '../telemetry.ts';
 import { AdminPanel } from './AdminPanel.tsx';
 import { HowToPlay } from './HowToPlay.tsx';
@@ -63,6 +64,12 @@ export const GameRoot = ({
   // Counts the admin's requests to have the puzzle solved; the play session acts on each.
   const [solveRequests, setSolveRequests] = useState(0);
   const { puzzle, username } = init;
+
+  // A sound choice the player made on any device applies here too.
+  const { muted } = init;
+  useEffect(() => {
+    if (muted !== null) setMuted(muted);
+  }, [muted]);
 
   // The first screen is up and playable.
   useEffect(() => {

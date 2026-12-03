@@ -33,6 +33,7 @@ void test('a full game: init, start, batched guesses, leaderboard, share', async
     challenges: [],
     challengesLeft: 3,
     challengedBy: [],
+    muted: null,
     admin: false,
   });
 
@@ -179,6 +180,7 @@ void test('a logged-out guess is 401, and logged-out init has no player', async 
     challenges: [],
     challengesLeft: 0,
     challengedBy: [],
+    muted: null,
     admin: false,
   });
 });
@@ -227,11 +229,12 @@ void test('a request without a post id is a 400', async () => {
   assert.equal(response.status, 400);
 });
 
-void test('the collection lists the puzzles the player has finished', async () => {
+void test('the collection lists the puzzles, with the result of one the player has finished', async () => {
   const { clock, send } = await setupApi();
   const empty = await send('GET', '/collection', { user: 'alice' });
   assert.equal(empty.status, 200);
-  assert.deepEqual(empty.json, { puzzles: [] });
+  const unfinished = { date: DATE, number: 1, postId: 't3_test', result: null };
+  assert.deepEqual(empty.json, { puzzles: [unfinished] });
 
   await send('POST', '/start', { user: 'alice', body: {} });
   clock.now += 42_000;
@@ -250,16 +253,19 @@ void test('the collection lists the puzzles the player has finished', async () =
       {
         date: DATE,
         number: 1,
-        timeMs: 42_000,
-        found: terns,
-        foundAtMs: [5000, 9000, 20_000, 30_000, 35_000, 42_000],
+        postId: 't3_test',
+        result: {
+          timeMs: 42_000,
+          found: terns,
+          foundAtMs: [5000, 9000, 20_000, 30_000, 35_000, 42_000],
+        },
       },
     ],
   });
 
-  // Another player and a logged-out visitor have none.
+  // Another player has no result on it, and a logged-out visitor has no collection.
   assert.deepEqual((await send('GET', '/collection', { user: 'bob' })).json, {
-    puzzles: [],
+    puzzles: [unfinished],
   });
   const loggedOut = await send('GET', '/collection');
   assert.equal(loggedOut.status, 200);
@@ -281,19 +287,19 @@ void test('the admin tools are for admins only and act on the caller', async () 
   const other = await send('GET', '/init', { user: 'bob' });
   assert.ok(isRecord(other.json) && other.json['admin'] === false);
 
+  const count = async (user: string): Promise<number> => {
+    const { json } = await send('GET', '/collection', { user });
+    assert.ok(isRecord(json) && Array.isArray(json['puzzles']));
+    return json['puzzles'].length;
+  };
   const added = await send('POST', '/admin/sample-history', { user: 'alice' });
   assert.deepEqual(added.json, { status: 'ok' });
-  const full = await send('GET', '/collection', { user: 'alice' });
-  assert.ok(isRecord(full.json) && Array.isArray(full.json['puzzles']));
-  assert.equal(full.json['puzzles'].length, 30);
-  assert.deepEqual((await send('GET', '/collection', { user: 'bob' })).json, {
-    puzzles: [],
-  });
+  // The posted puzzle and the thirty samples; the samples are the caller's alone.
+  assert.equal(await count('alice'), 31);
+  assert.equal(await count('bob'), 1);
 
   await send('POST', '/admin/clear-sample-history', { user: 'alice' });
-  assert.deepEqual((await send('GET', '/collection', { user: 'alice' })).json, {
-    puzzles: [],
-  });
+  assert.equal(await count('alice'), 1);
 
   // Reset puts a started attempt back to not started.
   await send('POST', '/start', { user: 'alice', body: {} });
@@ -301,4 +307,32 @@ void test('the admin tools are for admins only and act on the caller', async () 
   const after = await send('GET', '/init', { user: 'alice' });
   assert.ok(isRecord(after.json));
   assert.deepEqual(after.json['attempt'], { status: 'not_started' });
+});
+
+void test('the sound choice is kept for the player and needs a login', async () => {
+  const { send } = await setupApi();
+  const before = await send('GET', '/init', { user: 'alice' });
+  assert.ok(isRecord(before.json) && before.json['muted'] === null);
+
+  assert.equal(
+    (await send('POST', '/sound', { body: { muted: true } })).status,
+    401
+  );
+  assert.equal(
+    (await send('POST', '/sound', { user: 'alice', body: {} })).status,
+    400
+  );
+  const saved = await send('POST', '/sound', {
+    user: 'alice',
+    body: { muted: true },
+  });
+  assert.deepEqual(saved.json, { status: 'ok' });
+
+  const after = await send('GET', '/init', { user: 'alice' });
+  assert.ok(isRecord(after.json) && after.json['muted'] === true);
+  await send('POST', '/sound', { user: 'alice', body: { muted: false } });
+  const again = await send('GET', '/init', { user: 'alice' });
+  assert.ok(isRecord(again.json) && again.json['muted'] === false);
+  const other = await send('GET', '/init', { user: 'bob' });
+  assert.ok(isRecord(other.json) && other.json['muted'] === null);
 });

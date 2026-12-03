@@ -2,7 +2,7 @@
 // board are drawn. Everything else on screen is common to the apps.
 import { createContext, useContext } from 'react';
 import type { ComponentType } from 'react';
-import type { CardId, FinishedPuzzle, TernIds } from '../shared/api.ts';
+import type { CardId, CollectionPuzzle, TernIds } from '../shared/api.ts';
 import type { AppInfo } from '../shared/apps.ts';
 import type { Card } from '../shared/cards.ts';
 import type { GameState } from './logic/gameState.ts';
@@ -36,16 +36,27 @@ export type RecordProps = {
   terns: readonly TernIds[];
   /** The time each tern was found at, in the same order; null where it is not known. */
   foundAtMs: readonly (number | null)[];
+  /**
+   * The player's collection, oldest first, for a look that shows the puzzles next to this one.
+   * Empty until it has loaded, and for a logged-out visitor.
+   */
+  puzzles: readonly CollectionPuzzle[];
+  /** The date of the puzzle on screen. */
+  today: string;
+  /** Opens another puzzle's post. */
+  onOpen: (puzzle: CollectionPuzzle) => void;
   /** The space to fill, in px. Nothing may overflow it. */
   width: number;
   height: number;
 };
 
 export type CollectionProps = {
-  /** The puzzles the player has finished, newest first. */
-  puzzles: readonly FinishedPuzzle[];
+  /** Every posted puzzle, oldest first, with the player's result on the ones they finished. */
+  puzzles: readonly CollectionPuzzle[];
   /** The date of the puzzle on screen. */
   today: string;
+  /** Opens another puzzle's post. */
+  onOpen: (puzzle: CollectionPuzzle) => void;
   /** The space to fill, in px. Nothing may overflow it. */
   width: number;
   height: number;
@@ -77,7 +88,7 @@ export type LookKit = {
    */
   Record?: ComponentType<RecordProps>;
   /**
-   * The player's finished puzzles as the look draws them, with the name of their tab on the
+   * The player's collection of puzzles as the look draws it, with the name of their tab on the
    * results screen ("Quilts"). Without it the results screen has no such tab.
    */
   collection?: { name: string; View: ComponentType<CollectionProps> };

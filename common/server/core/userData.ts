@@ -7,6 +7,7 @@ import {
   datesKey,
   doneKey,
   joinedKey,
+  mutedKey,
   leaderboardKey,
   nameIdsKey,
   namesKey,
@@ -16,7 +17,7 @@ import type { Deps } from './types.ts';
 
 /**
  * Removes everything stored for a user: their leaderboard entry and attempt on every puzzle
- * date, their index of finished puzzles, their stats, joined flag, avatar and username, and the challenges they sent or received (the
+ * date, their index of finished puzzles, their stats, joined flag, sound choice, avatar and username, and the challenges they sent or received (the
  * copies other players' records hold of a challenge they received are removed with it).
  * Puzzle dates come from the number-to-date index.
  * Not called from anywhere yet; it exists for account-deletion handling.
@@ -49,5 +50,6 @@ export const deleteUserData = async (
   await store.hDel(namesKey, [userId]);
   await store.hDel(avatarsKey, [userId]);
   await store.hDel(joinedKey, [userId]);
+  await store.hDel(mutedKey, [userId]);
   if (lower !== undefined) await store.hDel(nameIdsKey, [lower]);
 };

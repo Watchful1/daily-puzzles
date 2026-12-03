@@ -12,7 +12,8 @@ import type {
   CollectionResponse,
   Completion,
   ErrorResponse,
-  FinishedPuzzle,
+  CollectionPuzzle,
+  FinishedResult,
   GuessResponse,
   Histogram,
   IncomingChallenge,
@@ -136,6 +137,7 @@ const initResponse = objectWith<InitResponse>({
   challenges: arrayOf(challengeInfo),
   challengesLeft: isInteger,
   challengedBy: arrayOf(incomingChallenge),
+  muted: nullable(isBoolean),
   admin: isBoolean,
 });
 const startResponse = objectWith<StartResponse>({
@@ -184,15 +186,19 @@ const leaderboard = objectWith<Leaderboard>({
   totalPlayers: isInteger,
   standing,
 });
-const finishedPuzzle = objectWith<FinishedPuzzle>({
-  date: isString,
-  number: isInteger,
+const finishedResult = objectWith<FinishedResult>({
   timeMs: isNumber,
   found: terns,
   foundAtMs: splits,
 });
+const collectionPuzzle = objectWith<CollectionPuzzle>({
+  date: isString,
+  number: isInteger,
+  postId: nullable(isString),
+  result: nullable(finishedResult),
+});
 const collectionResponse = objectWith<CollectionResponse>({
-  puzzles: arrayOf(finishedPuzzle),
+  puzzles: arrayOf(collectionPuzzle),
 });
 const shareResponse = objectWith<ShareResponse>({ status: literal('ok') });
 const joinResponse = objectWith<JoinResponse>({ status: literal('ok') });

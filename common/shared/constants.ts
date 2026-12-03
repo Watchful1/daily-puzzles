@@ -1,3 +1,9 @@
+/**
+ * The longest time a puzzle can take, in ms. A player who finishes later than this after starting
+ * gets exactly this time, and it is written as "over an hour" rather than as a time.
+ */
+export const MAX_TIME_MS = 3_600_000;
+
 /** How many players the leaderboard lists before the viewer's own entry. */
 export const LEADERBOARD_SIZE = 10;
 

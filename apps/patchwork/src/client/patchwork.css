@@ -127,18 +127,9 @@
   display: flex;
 }
 
-/* A block sewn in: stitches run just inside its seams. */
+/* A block sewn in: its patch fills it, so it touches the blocks beside it. */
 .quilt-block {
-  position: relative;
   background: #f8f0e0;
-}
-
-.quilt-block::after {
-  content: '';
-  position: absolute;
-  inset: 1px;
-  border: 1px dashed rgba(70, 50, 30, 0.4);
-  pointer-events: none;
 }
 
 .quilt-block svg {
@@ -167,17 +158,22 @@
   height: 100%;
 }
 
+/* The copy fades as it lands, over the sewn patch that is appearing under it. */
 @keyframes patch-fly {
+  75% {
+    opacity: 1;
+  }
   to {
     translate: 0 0;
     scale: 1;
     rotate: 0deg;
     box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+    opacity: 0;
   }
 }
 
 .quilt[data-live='true'] .quilt-row.slot-in {
-  animation: tern-slot-in 0.2s ease-out 0.36s backwards;
+  animation: tern-slot-in 0.2s ease-out 0.28s backwards;
 }
 
 /* The quilting: stitches over the whole quilt, uncovered from their start when they are sewn. */
@@ -186,6 +182,125 @@
   z-index: 2;
   overflow: hidden;
   pointer-events: none;
+}
+
+/*
+ * The cloth flick: the finished quilt drawn again in thin slices across it over the real one,
+ * shown only while its wave runs. Each slice rises by a part of a block (the font size is one
+ * block), widens a little as it comes towards the viewer, and settles; a band of light crosses with the crest. The real quilt is hidden for as
+ * long. The delays and lengths are set inline.
+ */
+.quilt-flick {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: visible;
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+  animation: quilt-flick-shown 0.7s step-end;
+}
+
+@keyframes quilt-flick-shown {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.quilt-under-flick {
+  animation: quilt-flick-hidden 0.7s step-end;
+}
+
+@keyframes quilt-flick-hidden {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.quilt-flick-slice {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: quilt-flick-rise 0.38s ease-in-out;
+}
+
+@keyframes quilt-flick-rise {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-0.12em) scaleX(1.05);
+  }
+}
+
+.quilt-flick-light {
+  animation: quilt-flick-light 0.7s linear both;
+}
+
+@keyframes quilt-flick-light {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(140px);
+  }
+}
+
+/*
+ * The tile flick: each strip of the finished quilt, blocks and stitches, rises towards the viewer
+ * and settles, one after the other, so a wave runs along the quilt. The delays are set inline.
+ */
+.quilting-strip {
+  position: absolute;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.quilt-wave {
+  animation: quilt-wave 0.34s ease-in-out backwards;
+}
+
+.quilt-block.quilt-wave {
+  position: relative;
+}
+
+@keyframes quilt-wave {
+  0%,
+  100% {
+    translate: 0 0;
+    scale: 1;
+    filter: none;
+  }
+  45% {
+    translate: 0 -5px;
+    scale: 1.12;
+    filter: brightness(1.12) drop-shadow(0 7px 5px rgba(0, 0, 0, 0.35));
+  }
+}
+
+/* The stitches are a hint on a finished quilt, and bright while they are sewn and just after. */
+.quilting-thread {
+  opacity: 0.3;
+}
+
+.quilting-thread[data-sewn='true'] {
+  animation: quilting-settle 0.9s ease-out backwards;
+}
+
+@keyframes quilting-settle {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.3;
+  }
 }
 
 .quilting-run {
@@ -307,12 +422,41 @@
   box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.3);
 }
 
-.collection-caption {
+.collection-header {
+  display: flex;
   flex: none;
+  align-self: stretch;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.collection-caption {
   color: #f8f0e0;
   font-size: 12px;
   font-weight: 700;
-  line-height: 16px;
+  line-height: 20px;
+}
+
+.collection-pager {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.collection-pager button {
+  width: 28px;
+  height: 20px;
+  border-radius: 4px;
+  background: #f8f0e0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  color: #2b2118;
+  font-size: 10px;
+  line-height: 20px;
+}
+
+.collection-pager button[aria-disabled='true'] {
+  opacity: 0.4;
 }
 
 .collection-quilts {
@@ -324,10 +468,76 @@
   justify-content: center;
 }
 
-.collection-quilts li[data-today='true'] {
+/*
+ * One puzzle's small quilt, on the Quilts tab and in the stack behind the finished quilt. The
+ * button that opens the puzzle lies over the whole of it.
+ */
+.history-quilt {
+  position: relative;
+}
+
+.history-quilt[data-today='true'] {
   border-radius: 6px;
   outline: 2px solid #ffbf1f;
   outline-offset: 1px;
+}
+
+.history-open {
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.history-open:hover,
+.history-open:focus-visible {
+  outline: 2px solid #f8f0e0;
+  outline-offset: 1px;
+}
+
+.history-number {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(70, 50, 30, 0.7);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/*
+ * The finished quilt on the results record, with its neighbours stacked behind it. Each stacked
+ * quilt is placed inline; it rises a little under the pointer.
+ */
+.record-quilt {
+  position: relative;
+  flex: none;
+}
+
+.record-front {
+  position: relative;
+  z-index: 6;
+}
+
+.record-tags {
+  position: relative;
+  z-index: 7;
+}
+
+.stack-quilt {
+  position: absolute;
+  transition: translate 0.15s ease-out;
+}
+
+.stack-quilt:hover {
+  translate: 0 -4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stack-quilt {
+    transition: none;
+  }
 }
 
 /* The admin tool for trying quilting patterns. */
@@ -367,10 +577,14 @@
   .patch-btn {
     transition: none;
   }
-  .patch-flyer {
+  .patch-flyer,
+  .quilt-flick {
     display: none;
   }
   .quilt[data-live='true'] .quilt-row.slot-in,
+  .quilting-thread[data-sewn='true'],
+  .quilt-wave,
+  .quilt-under-flick,
   .quilting-run {
     animation: none;
   }

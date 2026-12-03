@@ -3,15 +3,14 @@ import type { GameKit } from '../../../../common/client/kit.ts';
 import { QUILT_LOOK } from '../../../../common/client/logic/looks.ts';
 import {
   PatchItem,
-  PatchworkCollection,
   PatchworkFigure,
   PatchworkHero,
   PatchworkPlayArea,
   PatchworkPreview,
-  PatchworkRecord,
   PatternPicker,
   QUILT_FINISH_MS,
 } from './PatchworkPlayArea.tsx';
+import { PatchworkCollection, PatchworkRecord } from './QuiltHistory.tsx';
 
 export const PATCHWORK_KIT: GameKit = {
   looks: [

@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import type { CollectionPuzzle } from '../../shared/api.ts';
 import type { CollectionState } from '../hooks/useCollection.ts';
 import { useElementSize } from '../hooks/useElementSize.ts';
 import type { CollectionProps } from '../kit.ts';
@@ -9,18 +10,21 @@ type CollectionPanelProps = {
   onRetry: () => void;
   /** The date of the puzzle on screen, which the look may mark. */
   today: string;
-  /** How the look draws the finished puzzles. */
+  /** Opens another puzzle's post. */
+  onOpen: (puzzle: CollectionPuzzle) => void;
+  /** How the look draws the collection. */
   View: ComponentType<CollectionProps>;
 };
 
 /**
- * The player's finished puzzles, drawn by the look in the whole panel. It never scrolls: the
- * look fits what it can into the measured space.
+ * The player's collection of puzzles, drawn by the look in the whole panel. It never scrolls:
+ * the look fits what it can into the measured space.
  */
 export const CollectionPanel = ({
   load,
   onRetry,
   today,
+  onOpen,
   View,
 }: CollectionPanelProps) => {
   const [setArea, area] = useElementSize();
@@ -39,6 +43,7 @@ export const CollectionPanel = ({
       <View
         puzzles={load.puzzles}
         today={today}
+        onOpen={onOpen}
         width={area.width}
         height={area.height}
       />

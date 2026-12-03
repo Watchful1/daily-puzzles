@@ -12,6 +12,7 @@ import type {
   JoinResponse,
   LeaderboardResponse,
   ShareResponse,
+  SoundResponse,
   StartResponse,
   TernIds,
 } from '../../shared/api.ts';
@@ -164,6 +165,7 @@ export const isInitResponse: Guard<InitResponse> = (
   isCount(value['challengesLeft']) &&
   Array.isArray(value['challengedBy']) &&
   value['challengedBy'].every(isIncomingChallenge) &&
+  (value['muted'] === null || typeof value['muted'] === 'boolean') &&
   typeof value['admin'] === 'boolean';
 
 export const isStartResponse: Guard<StartResponse> = (
@@ -214,23 +216,30 @@ export const isJoinResponse: Guard<JoinResponse> = (
   value
 ): value is JoinResponse => isRecord(value) && value['status'] === 'ok';
 
+export const isSoundResponse: Guard<SoundResponse> = (
+  value
+): value is SoundResponse => isRecord(value) && value['status'] === 'ok';
+
 export const isAdminResponse: Guard<AdminResponse> = (
   value
 ): value is AdminResponse => isRecord(value) && value['status'] === 'ok';
 
-const isFinishedPuzzle = (value: unknown): boolean =>
+const isFinishedResult = (value: unknown): boolean =>
+  isRecord(value) && isNumber(value['timeMs']) && hasFoundAndSplits(value);
+
+const isCollectionPuzzle = (value: unknown): boolean =>
   isRecord(value) &&
   typeof value['date'] === 'string' &&
   isNumber(value['number']) &&
-  isNumber(value['timeMs']) &&
-  hasFoundAndSplits(value);
+  (value['postId'] === null || typeof value['postId'] === 'string') &&
+  (value['result'] === null || isFinishedResult(value['result']));
 
 export const isCollectionResponse: Guard<CollectionResponse> = (
   value
 ): value is CollectionResponse =>
   isRecord(value) &&
   Array.isArray(value['puzzles']) &&
-  value['puzzles'].every(isFinishedPuzzle);
+  value['puzzles'].every(isCollectionPuzzle);
 
 export const isChallengeResponse: Guard<ChallengeResponse> = (
   value

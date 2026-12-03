@@ -12,6 +12,8 @@ import type {
   LeaderboardResponse,
   ShareRequest,
   ShareResponse,
+  SoundRequest,
+  SoundResponse,
   StartResponse,
   TernIds,
 } from '../shared/api.ts';
@@ -27,6 +29,7 @@ import {
   isJoinResponse,
   isLeaderboardResponse,
   isShareResponse,
+  isSoundResponse,
   isStartResponse,
 } from './logic/guards.ts';
 import { isRetryableFailure } from './logic/retry.ts';
@@ -184,6 +187,12 @@ export const sendChallenge = (
 ): Promise<ChallengeResponse> => {
   const body: ChallengeRequest = { username, message, preview };
   return request('/api/challenge', isChallengeResponse, body);
+};
+
+/** Saves whether the player has the sounds off. Refused when logged out. */
+export const saveSoundChoice = (muted: boolean): Promise<SoundResponse> => {
+  const body: SoundRequest = { muted };
+  return request('/api/sound', isSoundResponse, body);
 };
 
 /** The puzzles the player has finished, newest first. */

@@ -27,6 +27,12 @@ export const MUTED_KEY = 'tern.muted';
 export const FOUND_RUN = { delay: 0.4, length: 0.3 } as const;
 export const FINISH_RUN = { delay: 0.5, length: 1.5 } as const;
 
+/**
+ * With `machine`, the finished cloth is then flicked: a soft thump as a wave runs through it.
+ * This is how long the wave takes, in seconds; the closing phrase follows it.
+ */
+export const FINISH_WAVE = 0.7;
+
 const readMuted = (): boolean => {
   try {
     return localStorage.getItem(MUTED_KEY) === '1';
@@ -64,7 +70,7 @@ let engine: Engine | null = null;
 /** The output of the finish sound while it plays, so it can be cut short. */
 let finishing: GainNode | null = null;
 
-const MASTER_GAIN = 0.5;
+const MASTER_GAIN = 0.8;
 
 const getEngine = (): Engine | null => {
   if (engine !== null) return engine;
@@ -254,7 +260,10 @@ const schedule = (
       let end = at + 0.35;
       if (machineRuns) {
         machine(engine, out, at + FINISH_RUN.delay, FINISH_RUN.length);
-        end = at + FINISH_RUN.delay + FINISH_RUN.length + 0.05;
+        const flick = at + FINISH_RUN.delay + FINISH_RUN.length;
+        tick(engine, out, flick, 240, 0.3, 0.3);
+        tone(engine, out, flick, 'sine', 120, 60, 0.14, 0.35);
+        end = flick + FINISH_WAVE * 0.6;
       }
       pluck(engine, out, end, A5, 0.12, 0.4);
       pluck(engine, out, end + 0.11, C6, 0.12, 0.4);

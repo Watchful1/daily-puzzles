@@ -308,7 +308,7 @@ void test('reset removes the puzzle from the collection and leaves the others', 
 
   // Finishing it again puts it back.
   await finish(env, alice, puzzleFor(3), 10_000);
-  assert.deepEqual(await numbers(alice), [3, 2]);
+  assert.deepEqual(await numbers(alice), [2, 3]);
 });
 
 void test('sample history fills the days before the first puzzle and nothing else', async () => {
@@ -324,21 +324,23 @@ void test('sample history fills the days before the first puzzle and nothing els
   assert.deepEqual(
     puzzles.map((puzzle) => [puzzle.number, puzzle.date]),
     [
-      [3, '2026-11-03'],
-      [0, '2026-10-31'],
-      [-1, '2026-10-30'],
-      [-2, '2026-10-29'],
-      [-3, '2026-10-28'],
       [-4, '2026-10-27'],
+      [-3, '2026-10-28'],
+      [-2, '2026-10-29'],
+      [-1, '2026-10-30'],
+      [0, '2026-10-31'],
+      [3, '2026-11-03'],
     ]
   );
-  for (const puzzle of puzzles.slice(1)) {
+  for (const puzzle of puzzles.slice(0, -1)) {
     const terns = findTerns(generateBoard(TERN, puzzle.date));
+    assert.ok(puzzle.result);
+    assert.equal(puzzle.postId, null);
     assert.deepEqual(
-      puzzle.found.map(ternKey).sort(),
+      puzzle.result.found.map(ternKey).sort(),
       terns.map(ternKey).sort()
     );
-    assert.equal(puzzle.foundAtMs.at(-1), puzzle.timeMs);
+    assert.equal(puzzle.result.foundAtMs.at(-1), puzzle.result.timeMs);
     assert.equal(await env.store.zCard(leaderboardKey(puzzle.date)), 0);
   }
   assert.deepEqual(await env.store.hGetAll(statsKey(alice.id)), statsBefore);

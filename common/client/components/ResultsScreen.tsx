@@ -2,12 +2,14 @@ import { useState } from 'react';
 import type {
   CardId,
   ChallengeInfo,
+  CollectionPuzzle,
   IncomingChallenge,
   PuzzleInfo,
   TernIds,
 } from '../../shared/api.ts';
 import { formatPuzzleDate } from '../../shared/format.ts';
 import { joinSubreddit } from '../api.ts';
+import { openPost } from '../devvit.ts';
 import { useApp } from '../hooks/useApp.ts';
 import { useElementSize } from '../hooks/useElementSize.ts';
 import { useFocusOnMount } from '../hooks/useFocusOnMount.ts';
@@ -45,6 +47,16 @@ const COUNTDOWN_TICK_MS = 15_000;
 type TernsPanelProps = {
   terns: readonly TernIds[];
   foundAtMs: readonly (number | null)[];
+  /** The player's collection, the date of the puzzle on screen and how another is opened. */
+  puzzles: readonly CollectionPuzzle[];
+  today: string;
+  onOpen: (puzzle: CollectionPuzzle) => void;
+};
+
+const NO_PUZZLES: readonly CollectionPuzzle[] = [];
+
+const openPuzzle = (puzzle: CollectionPuzzle): void => {
+  if (puzzle.postId !== null) openPost(puzzle.postId);
 };
 
 /**
@@ -52,7 +64,13 @@ type TernsPanelProps = {
  * in the panel at up to the results card size. The rows are sized to fit the measured panel. A
  * look with its own record draws it in the whole panel instead.
  */
-const TernsPanel = ({ terns, foundAtMs }: TernsPanelProps) => {
+const TernsPanel = ({
+  terns,
+  foundAtMs,
+  puzzles,
+  today,
+  onOpen,
+}: TernsPanelProps) => {
   const { look } = useLook();
   const { Record } = lookKitById(useKit(), look.id);
   const [setArea, area] = useElementSize();
@@ -69,6 +87,9 @@ const TernsPanel = ({ terns, foundAtMs }: TernsPanelProps) => {
           <Record
             terns={terns}
             foundAtMs={foundAtMs}
+            puzzles={puzzles}
+            today={today}
+            onOpen={onOpen}
             width={area.width}
             height={area.height}
           />
@@ -330,7 +351,17 @@ export const ResultsScreen = ({
       onShowChallenges={() => setDialog('challenges')}
     />
   );
-  const ternsView = <TernsPanel terns={terns} foundAtMs={foundAtMs} />;
+  const ternsView = (
+    <TernsPanel
+      terns={terns}
+      foundAtMs={foundAtMs}
+      puzzles={
+        collectionLoad.status === 'ready' ? collectionLoad.puzzles : NO_PUZZLES
+      }
+      today={puzzle.date}
+      onOpen={openPuzzle}
+    />
+  );
   const leaderboardView = (
     <LeaderboardPanel load={leaderboard} onRetry={retryLeaderboard} />
   );
@@ -340,6 +371,7 @@ export const ResultsScreen = ({
         load={collectionLoad}
         onRetry={retryCollection}
         today={puzzle.date}
+        onOpen={openPuzzle}
         View={collected.View}
       />
     );

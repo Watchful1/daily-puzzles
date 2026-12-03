@@ -9,8 +9,9 @@ void test('formatTime', () => {
   assert.equal(formatTime(99), '0:00.0');
   assert.equal(formatTime(59999), '0:59.9');
   assert.equal(formatTime(60000), '1:00.0');
-  assert.equal(formatTime(3_600_000), '60:00.0');
-  assert.equal(formatTime(7_265_900), '121:05.9');
+  assert.equal(formatTime(3_599_999), '59:59.9');
+  assert.equal(formatTime(3_600_000), 'over an hour');
+  assert.equal(formatTime(86_400_000), 'over an hour');
 });
 
 void test('formatTime treats bad input as zero', () => {

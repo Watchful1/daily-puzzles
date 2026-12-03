@@ -1,8 +1,12 @@
+import { saveSoundChoice } from '../api.ts';
 import { useMuted } from '../hooks/useMuted.ts';
 import { setMuted } from '../sound.ts';
 import { Button } from './Button.tsx';
 
-/** Turns the game's sounds on and off. The choice is remembered on the device. */
+/**
+ * Turns the game's sounds on and off. The choice is remembered on the device and, for a
+ * logged-in player, on the server, so it follows them to their other devices.
+ */
 export const MuteButton = () => {
   const muted = useMuted();
   return (
@@ -11,7 +15,11 @@ export const MuteButton = () => {
       aria-label="Sound"
       aria-pressed={!muted}
       title={muted ? 'Sound is off' : 'Sound is on'}
-      onClick={() => setMuted(!muted)}
+      onClick={() => {
+        setMuted(!muted);
+        // The server refuses a logged-out visitor; the device still remembers.
+        saveSoundChoice(!muted).catch(() => undefined);
+      }}
     >
       <svg
         aria-hidden="true"

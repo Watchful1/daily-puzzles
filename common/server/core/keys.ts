@@ -31,6 +31,8 @@
 //   tern:ids                     hash    lower-case username -> userId, written with tern:names
 //   tern:joined                    hash    userId -> "1" once the player joined the subreddit
 //                                          through the app (Reddit cannot be asked)
+//   tern:muted                     hash    userId -> "1" (sounds off) or "0" (on), once the player
+//                                          has chosen; no field before that
 //   tern:chal:<date>:by:<userId>   hash    lower-case challenged username -> JSON challenge
 //                                          record, for the challenges this player sent
 //   tern:chal:<date>:to:<lowerName> hash   challenger userId -> the same JSON record, for the
@@ -57,6 +59,7 @@ export const doneKey = (userId: string): string => `tern:done:${userId}`;
 export const nameIdsKey = 'tern:ids';
 export const avatarsKey = 'tern:avatars';
 export const joinedKey = 'tern:joined';
+export const mutedKey = 'tern:muted';
 export const challengesByKey = (date: string, challengerId: string): string =>
   `tern:chal:${date}:by:${challengerId}`;
 export const challengesToKey = (

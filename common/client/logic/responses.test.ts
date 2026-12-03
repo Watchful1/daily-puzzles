@@ -251,6 +251,7 @@ const initBody = {
   ],
   challengesLeft: 2,
   challengedBy: [{ username: 'quickfox', timeMs: 38_400, avatarUrl: null }],
+  muted: null,
   admin: false,
 };
 

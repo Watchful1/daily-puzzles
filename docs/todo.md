@@ -22,12 +22,11 @@ The app is built and plays in local mode (`npm run dev:local:patchwork`). Not do
 - **Create it on Reddit.** Create the `dailypatchwork` app and r/DailyPatchwork, then playtest with `npm run dev:patchwork`. Nothing of Patchwork has run on Reddit.
 - **Decide which app enters the hackathon** and apply the hackathon items above to it.
 - **README for the app listing** (`apps/patchwork/README.md`), in Patchwork's words.
-- **Quilt collection.** A first version is the Quilts tab on the results screen. Still open: what a quilt shows when tapped, more than 60 quilts, and whether the collection should also be reachable before playing.
+- **Quilt collection.** The Quilts tab and the stack on the Rows tab show the 60 newest puzzles; decide what happens beyond 60. Opening another puzzle's post from a quilt is not yet checked on Reddit.
 - **Admin tools before launch.** The in-app admin panel is keyed on a username in `ADMIN_USERNAMES`; decide whether it stays, and remove the sample history tools once the collection is settled.
 - **Sounds and animations on Reddit.** Listen to the sounds and watch the sewing and quilting animations in the Reddit apps, including that a phone on silent stays silent.
 - **Tutorial and rules wording.** They use the common text with Patchwork's words; read them through once for sense.
 - **Difficulty.** Patchwork now plays with three properties (all patches solid) because four were too hard to read. Play a few days and decide whether that is right, or too easy.
-- **Share text.** The flair is Patchwork's own (`🧵 N quilts`). The share comment still uses the speed squares; squares in the rows' colours would tell readers what the rows are.
 - **Narrow and short views.** Checked at 720 x 512 and 340 x 512 only.
 
 ## Before launch
