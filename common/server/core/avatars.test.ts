@@ -35,6 +35,7 @@ const challenge = (env: TestEnv, player: Player, friend: string) =>
       timeMs: 30_000,
       message: null,
     }),
+    confirmed: true,
     postTopLevelComment: env.user.actions.postTopLevelComment,
   });
 

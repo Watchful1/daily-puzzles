@@ -7,6 +7,7 @@ import type {
   ErrorCode,
   ChallengeResponse,
   CollectionResponse,
+  CollectionResultsResponse,
   ErrorResponse,
   GuessResponse,
   InitResponse,
@@ -17,7 +18,7 @@ import type {
   StartResponse,
 } from '../../shared/api.ts';
 import { addSampleHistory, clearSampleHistory, resetAttempt } from './admin.ts';
-import { getCollection } from './collection.ts';
+import { getCollection, getCollectionResults } from './collection.ts';
 import {
   getInit,
   getLeaderboard,
@@ -25,6 +26,7 @@ import {
   startAttempt,
   submitGuess,
 } from './game.ts';
+import { MAX_RAW_MESSAGE_LENGTH } from './constants.ts';
 import { parseChallengeBody, parseGuessBody, parseShareBody } from './parse.ts';
 import { resolvePuzzle } from './puzzles.ts';
 import type { UserActions } from './redditActions.ts';
@@ -171,6 +173,25 @@ export const createApi = (
     }
   });
 
+  api.get('/collection/results', async (c) => {
+    try {
+      const scope = await resolve(c);
+      const request = await readRequest(scope);
+      if (isFailure(request)) return failed(c, request);
+      const dates = (c.req.query('dates') ?? '')
+        .slice(0, MAX_RAW_MESSAGE_LENGTH)
+        .split(',');
+      return c.json<CollectionResultsResponse>(
+        await getCollectionResults(scope.deps, {
+          player: request.player,
+          dates,
+        })
+      );
+    } catch (error) {
+      return serverError(c, 'Collection results', error);
+    }
+  });
+
   // The places the app acts as the user, each only on an explicit tap: share, challenge, join.
   api.post('/share', async (c) => {
     try {
@@ -212,7 +233,7 @@ export const createApi = (
           fail(
             400,
             'bad_request',
-            'Send { "username": string, "message": string or null, "preview": string }'
+            'Send { "username": string, "message": string or null, "preview": string, "confirmed"?: boolean }'
           )
         );
       }

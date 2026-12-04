@@ -2,7 +2,12 @@
 // board are drawn. Everything else on screen is common to the apps.
 import { createContext, useContext } from 'react';
 import type { ComponentType } from 'react';
-import type { CardId, CollectionPuzzle, TernIds } from '../shared/api.ts';
+import type {
+  CardId,
+  CollectionPuzzle,
+  CollectionResult,
+  TernIds,
+} from '../shared/api.ts';
 import type { AppInfo } from '../shared/apps.ts';
 import type { Card } from '../shared/cards.ts';
 import type { GameState } from './logic/gameState.ts';
@@ -32,6 +37,14 @@ export type FigureProps = {
   size: number;
 };
 
+/**
+ * A puzzle of the player's collection as the client holds it. `result` is the player's result
+ * once it has been loaded: null for a puzzle not finished, and for a finished one until then.
+ */
+export type CollectedPuzzle = CollectionPuzzle & {
+  result: CollectionResult | null;
+};
+
 export type RecordProps = {
   terns: readonly TernIds[];
   /** The time each tern was found at, in the same order; null where it is not known. */
@@ -40,23 +53,27 @@ export type RecordProps = {
    * The player's collection, oldest first, for a look that shows the puzzles next to this one.
    * Empty until it has loaded, and for a logged-out visitor.
    */
-  puzzles: readonly CollectionPuzzle[];
+  puzzles: readonly CollectedPuzzle[];
   /** The date of the puzzle on screen. */
   today: string;
   /** Opens another puzzle's post. */
-  onOpen: (puzzle: CollectionPuzzle) => void;
+  onOpen: (puzzle: CollectedPuzzle) => void;
+  /** Asks for the results of the puzzles of these dates to be loaded, if they are not yet. */
+  onNeed: (dates: readonly string[]) => void;
   /** The space to fill, in px. Nothing may overflow it. */
   width: number;
   height: number;
 };
 
 export type CollectionProps = {
-  /** Every posted puzzle, oldest first, with the player's result on the ones they finished. */
-  puzzles: readonly CollectionPuzzle[];
+  /** Every posted puzzle, oldest first, with the player's result where it has been loaded. */
+  puzzles: readonly CollectedPuzzle[];
   /** The date of the puzzle on screen. */
   today: string;
   /** Opens another puzzle's post. */
-  onOpen: (puzzle: CollectionPuzzle) => void;
+  onOpen: (puzzle: CollectedPuzzle) => void;
+  /** Asks for the results of the puzzles of these dates to be loaded, if they are not yet. */
+  onNeed: (dates: readonly string[]) => void;
   /** The space to fill, in px. Nothing may overflow it. */
   width: number;
   height: number;

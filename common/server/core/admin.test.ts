@@ -4,7 +4,7 @@ import type { TernIds } from '../../shared/api.ts';
 import { findTerns, ternKey } from '../../shared/cards.ts';
 import { generateBoard } from '../../shared/puzzle.ts';
 import { addSampleHistory, clearSampleHistory, resetAttempt } from './admin.ts';
-import { getCollection } from './collection.ts';
+import { getCollection, getCollectionResults } from './collection.ts';
 import { getInit, getLeaderboard, startAttempt, submitGuess } from './game.ts';
 import {
   attemptKey,
@@ -332,15 +332,22 @@ void test('sample history fills the days before the first puzzle and nothing els
       [3, '2026-11-03'],
     ]
   );
+  const { results } = await getCollectionResults(env.deps, {
+    player: alice,
+    dates: puzzles.map((puzzle) => puzzle.date),
+  });
+  assert.equal(results.length, puzzles.length);
   for (const puzzle of puzzles.slice(0, -1)) {
     const terns = findTerns(generateBoard(TERN, puzzle.date));
-    assert.ok(puzzle.result);
+    const result = results.find((entry) => entry.date === puzzle.date);
+    assert.ok(result);
     assert.equal(puzzle.postId, null);
+    assert.equal(puzzle.finished, true);
     assert.deepEqual(
-      puzzle.result.found.map(ternKey).sort(),
+      result.found.map(ternKey).sort(),
       terns.map(ternKey).sort()
     );
-    assert.equal(puzzle.result.foundAtMs.at(-1), puzzle.result.timeMs);
+    assert.equal(result.foundAtMs.at(-1), result.timeMs);
     assert.equal(await env.store.zCard(leaderboardKey(puzzle.date)), 0);
   }
   assert.deepEqual(await env.store.hGetAll(statsKey(alice.id)), statsBefore);

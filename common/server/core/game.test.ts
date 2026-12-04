@@ -1,4 +1,4 @@
-import { MAX_TIME_MS } from '../../shared/constants.ts';
+import { LEADERBOARD_SIZE, MAX_TIME_MS } from '../../shared/constants.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GuessResponse, TernIds } from '../../shared/api.ts';
@@ -480,20 +480,21 @@ void test('leaderboard orders players by time and reports the viewer', async () 
   );
 });
 
-void test('leaderboard shows the top 10 plus the viewer outside it', async () => {
+void test('leaderboard shows the fastest players plus the viewer outside them', async () => {
   const env = setup();
   const puzzle = puzzleFor(3);
-  for (let i = 0; i < 12; i += 1) {
+  const count = LEADERBOARD_SIZE + 2;
+  for (let i = 0; i < count; i += 1) {
     const player = { id: `t2_p${i}`, name: `p${String(i).padStart(2, '0')}` };
     await playThrough(env, player, puzzle, 10_000 + i * 1000);
   }
   const board = await getLeaderboard(env.deps, {
-    player: { id: 't2_p11', name: 'p11' },
+    player: { id: `t2_p${count - 1}`, name: `p${count - 1}` },
     puzzle,
   });
-  assert.equal(board.top.length, 10);
-  assert.equal(board.me?.rank, 12);
-  assert.equal(board.totalPlayers, 12);
+  assert.equal(board.top.length, LEADERBOARD_SIZE);
+  assert.equal(board.me?.rank, count);
+  assert.equal(board.totalPlayers, count);
 });
 
 void test('streak extends on consecutive current puzzles and resets after a gap', async () => {
@@ -696,7 +697,7 @@ void test('the tie-break holds for the longest time behind many earlier finisher
   const board = await getLeaderboard(env.deps, { player: bob, puzzle });
   assert.equal(board.me?.rank, earlier + 2);
   assert.equal(board.me?.timeMs, longMs);
-  assert.equal(board.top.length, 10);
+  assert.equal(board.top.length, LEADERBOARD_SIZE);
   assert.equal(
     board.top.every((entry) => entry.timeMs === longMs),
     true
@@ -822,7 +823,7 @@ void test('deleteUserData removes one user everywhere and leaves others', async 
   });
   assert.deepEqual(
     board.top.map((e) => e.username),
-    ['bob']
+    ['[deleted]', 'bob']
   );
   const bobInit = await getInit(env.deps, {
     player: bob,

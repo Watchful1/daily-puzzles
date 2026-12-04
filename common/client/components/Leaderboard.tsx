@@ -10,6 +10,7 @@ import {
 import {
   LEADERBOARD_PAGER_HEIGHT,
   leaderboardPages,
+  pageOfMe,
   showsMe,
 } from '../logic/leaderboard.ts';
 import { Avatar } from './Avatar.tsx';
@@ -35,12 +36,14 @@ const Row = ({ entry }: { entry: LeaderboardEntry }) => (
 type LeaderboardPanelProps = { load: LeaderboardState; onRetry: () => void };
 
 /**
- * The fastest ten with the player's own row pinned. It fills the space it is given and never
- * scrolls: when the rows do not fit, Prev and Next page through them.
+ * The fastest players with the player's own row pinned. It fills the space it is given and
+ * never scrolls: when the rows do not fit, Prev and Next page through them, starting on the
+ * page that lists the player. The pager says how many are listed when there are more finishers.
  */
 export const LeaderboardPanel = ({ load, onRetry }: LeaderboardPanelProps) => {
   const [setArea, area] = useElementSize();
-  const [page, setPage] = useState(0);
+  // Null until the player turns a page: the page that lists them shows first.
+  const [page, setPage] = useState<number | null>(null);
 
   const histogram =
     load.status === 'ready' ? load.board.standing.histogram : null;
@@ -51,7 +54,12 @@ export const LeaderboardPanel = ({ load, onRetry }: LeaderboardPanelProps) => {
   const paged =
     load.status === 'ready' ? leaderboardPages(load.board, listHeight) : null;
   const pageCount = paged?.pages.length ?? 0;
-  const current = Math.min(page, Math.max(0, pageCount - 1));
+  const current = Math.min(
+    page ?? (paged === null ? 0 : pageOfMe(paged)),
+    Math.max(0, pageCount - 1)
+  );
+  const listed = load.status === 'ready' ? load.board.top.length : 0;
+  const more = load.status === 'ready' && load.board.totalPlayers > listed;
 
   let body;
   if (load.status === 'loading') {
@@ -96,6 +104,7 @@ export const LeaderboardPanel = ({ load, onRetry }: LeaderboardPanelProps) => {
               </Button>
               <span className="text-xs text-muted" aria-live="polite">
                 Page {current + 1} of {pageCount}
+                {more ? ` · top ${listed}` : ''}
               </span>
               <Button
                 size="compact"

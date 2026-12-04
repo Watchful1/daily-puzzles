@@ -2,7 +2,6 @@ import { useState } from 'react';
 import type {
   CardId,
   ChallengeInfo,
-  CollectionPuzzle,
   IncomingChallenge,
   PuzzleInfo,
   TernIds,
@@ -18,6 +17,7 @@ import { useLeaderboard } from '../hooks/useLeaderboard.ts';
 import { useLook } from '../hooks/useLook.ts';
 import { useNow } from '../hooks/useNow.ts';
 import { useViewport } from '../hooks/useViewport.ts';
+import type { CollectedPuzzle } from '../kit.ts';
 import { lookKitById, useKit } from '../kit.ts';
 import { splitsLayout } from '../logic/layout.ts';
 import type { ChallengeList } from '../logic/live.ts';
@@ -48,14 +48,15 @@ type TernsPanelProps = {
   terns: readonly TernIds[];
   foundAtMs: readonly (number | null)[];
   /** The player's collection, the date of the puzzle on screen and how another is opened. */
-  puzzles: readonly CollectionPuzzle[];
+  puzzles: readonly CollectedPuzzle[];
   today: string;
-  onOpen: (puzzle: CollectionPuzzle) => void;
+  onOpen: (puzzle: CollectedPuzzle) => void;
+  onNeed: (dates: readonly string[]) => void;
 };
 
-const NO_PUZZLES: readonly CollectionPuzzle[] = [];
+const NO_PUZZLES: readonly CollectedPuzzle[] = [];
 
-const openPuzzle = (puzzle: CollectionPuzzle): void => {
+const openPuzzle = (puzzle: CollectedPuzzle): void => {
   if (puzzle.postId !== null) openPost(puzzle.postId);
 };
 
@@ -70,6 +71,7 @@ const TernsPanel = ({
   puzzles,
   today,
   onOpen,
+  onNeed,
 }: TernsPanelProps) => {
   const { look } = useLook();
   const { Record } = lookKitById(useKit(), look.id);
@@ -90,6 +92,7 @@ const TernsPanel = ({
             puzzles={puzzles}
             today={today}
             onOpen={onOpen}
+            onNeed={onNeed}
             width={area.width}
             height={area.height}
           />
@@ -215,9 +218,11 @@ export const ResultsScreen = ({
   // Only a logged-in player has finished puzzles kept for them.
   const collected = username === null ? undefined : collection;
   const collectionName = collected?.name ?? null;
-  const [collectionLoad, retryCollection] = useCollection(
-    collected !== undefined
-  );
+  const {
+    state: collectionLoad,
+    retry: retryCollection,
+    need: needResults,
+  } = useCollection(collected !== undefined);
   const { width, height } = useViewport();
   const wide = width >= WIDE_WIDTH;
   const compact = height < COMPACT_HEIGHT;
@@ -360,6 +365,7 @@ export const ResultsScreen = ({
       }
       today={puzzle.date}
       onOpen={openPuzzle}
+      onNeed={needResults}
     />
   );
   const leaderboardView = (
@@ -372,6 +378,7 @@ export const ResultsScreen = ({
         onRetry={retryCollection}
         today={puzzle.date}
         onOpen={openPuzzle}
+        onNeed={needResults}
         View={collected.View}
       />
     );

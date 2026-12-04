@@ -148,6 +148,7 @@ const seedChallenge = async (
       timeMs: stored.timeMs,
       message,
     }),
+    confirmed: true,
     postTopLevelComment: () => Promise.resolve('t1_local_seed_challenge'),
   });
   if (!result.ok)

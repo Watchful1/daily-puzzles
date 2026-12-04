@@ -1,4 +1,5 @@
-// Chooses which leaderboard rows to show: the top ten, paged to fit, with the player's own row.
+// Chooses which leaderboard rows to show: the fastest players, paged to fit, with the player's
+// own row.
 import type { Leaderboard, LeaderboardEntry } from '../../shared/api.ts';
 import { LEADERBOARD_SIZE } from '../../shared/constants.ts';
 
@@ -18,7 +19,7 @@ const isMeRow = (row: LeaderboardEntry, me: LeaderboardEntry): boolean =>
   row.isMe || row.rank === me.rank;
 
 /**
- * Splits the top ten into pages that fit in `height` pixels, leaving a row for the player's own
+ * Splits the fastest players into pages that fit in `height` pixels, leaving a row for the player's own
  * entry. One page needs no pager; more pages reserve room for the Prev / Next row.
  */
 export const leaderboardPages = (
@@ -49,3 +50,11 @@ export const showsMe = (
   rows: readonly LeaderboardEntry[],
   me: LeaderboardEntry
 ): boolean => rows.some((row) => isMeRow(row, me));
+
+/** The page that lists the player, or the first page when none does. */
+export const pageOfMe = (pages: LeaderboardPages): number => {
+  const me = pages.me;
+  if (me === null) return 0;
+  const index = pages.pages.findIndex((rows) => showsMe(rows, me));
+  return Math.max(0, index);
+};

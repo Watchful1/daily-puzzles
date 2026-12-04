@@ -4,6 +4,7 @@
 import { Hono } from 'hono';
 import type { TriggerResponse, UiResponse } from '@devvit/web/shared';
 import { isRecord } from '../../shared/guards.ts';
+import { sweepAccounts } from './accountSweep.ts';
 import { resetAttempt } from './admin.ts';
 import { resolvePuzzle } from './puzzles.ts';
 import type { DailyPostResult } from './puzzles.ts';
@@ -58,6 +59,21 @@ export const createInternal = (scope: InternalScope): Hono => {
       return c.json({}, 200);
     } catch (error) {
       console.error(`Daily post failed: ${error}`);
+      return c.json({}, 500);
+    }
+  });
+
+  // Removes the data of players whose Reddit accounts have stayed gone, a few players a run.
+  internal.post('/scheduler/account-sweep', async (c) => {
+    try {
+      const result = await sweepAccounts(scope.deps);
+      const line = `Account sweep: asked Reddit about ${result.checked} accounts, ${result.gone} are gone, removed the data of ${result.removed.length}, Reddit could not answer for ${result.unknown}`;
+      // A run in which Reddit mostly cannot answer removes nothing, so it must not pass unseen.
+      if (result.unknown * 2 > result.checked) console.error(line);
+      else console.log(line);
+      return c.json({}, 200);
+    } catch (error) {
+      console.error(`Account sweep failed: ${error}`);
       return c.json({}, 500);
     }
   });

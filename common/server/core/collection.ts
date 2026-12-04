@@ -1,34 +1,59 @@
-// The player's collection: every puzzle that has been posted, with the player's result on the
-// ones they have finished (read through their index of finished puzzles; see doneKey in keys.ts).
-import type { CollectionPuzzle, CollectionResponse } from '../../shared/api.ts';
-import { COLLECTION_LIMIT } from './constants.ts';
+// The player's collection: every puzzle that has been posted, saying which the player has
+// finished (from their index of finished puzzles; see doneKey in keys.ts), and their results on
+// the finished ones, which are asked for a few at a time.
+import type {
+  CollectionPuzzle,
+  CollectionResponse,
+  CollectionResult,
+  CollectionResultsResponse,
+} from '../../shared/api.ts';
+import { isValidDateString } from '../../shared/puzzle.ts';
+import { COLLECTION_RESULTS_LIMIT } from '../../shared/constants.ts';
+import { DONE_INDEX_MAX } from './constants.ts';
 import { readAttempt } from './game.ts';
-import { datesKey, doneKey, puzzleKey } from './keys.ts';
+import { datesKey, doneKey, postsKey, puzzleKey } from './keys.ts';
 import { parseNumber } from './parse.ts';
+import type { Store } from './store.ts';
 import type { Deps, Player } from './types.ts';
+
+/**
+ * The post of every puzzle, by date. The ids are kept together under postsKey; a puzzle posted
+ * before that record was kept is looked up in its own record and added to it.
+ */
+const readPostIds = async (
+  store: Store,
+  dates: readonly string[]
+): Promise<Record<string, string>> => {
+  const posts = await store.hGetAll(postsKey);
+  const missing = dates.filter((date) => posts[date] === undefined);
+  if (missing.length === 0) return posts;
+  const found: Record<string, string> = {};
+  await Promise.all(
+    missing.map(async (date) => {
+      const postId = await store.hGet(puzzleKey(date), 'postId');
+      if (postId !== undefined) found[date] = postId;
+    })
+  );
+  if (Object.keys(found).length > 0) await store.hSet(postsKey, found);
+  return { ...posts, ...found };
+};
 
 /**
  * The puzzles of a player's collection, oldest first: every puzzle that has a post, and every
  * puzzle in the player's index of finished puzzles (which can hold puzzles without a post), each
- * with the player's result if they finished it. Only the `limit` newest are given, where `limit`
- * is at most (and by default) COLLECTION_LIMIT. Empty when logged out.
+ * saying whether the player finished it. Empty when logged out.
  */
 export const getCollection = async (
   deps: Deps,
-  input: { player: Player | null; limit?: number }
+  input: { player: Player | null }
 ): Promise<CollectionResponse> => {
   const { player } = input;
   if (!player) return { puzzles: [] };
-  const limit = Math.min(
-    COLLECTION_LIMIT,
-    Math.max(0, Math.floor(input.limit ?? COLLECTION_LIMIT))
-  );
-  if (limit === 0) return { puzzles: [] };
 
   const { store } = deps;
   const [dates, done] = await Promise.all([
     store.hGetAll(datesKey),
-    store.zLowest(doneKey(player.id), limit),
+    store.zLowest(doneKey(player.id), DONE_INDEX_MAX),
   ]);
   const finished = new Set(done.map((entry) => entry.member));
   const numbers = new Map<string, number>();
@@ -36,29 +61,46 @@ export const getCollection = async (
     numbers.set(date, parseNumber(number, 0));
   }
   for (const entry of done) numbers.set(entry.member, 0 - entry.score);
-  const newest = [...numbers]
-    .map(([date, number]) => ({ date, number }))
-    .sort((a, b) => a.number - b.number)
-    .slice(-limit);
+  const posts = await readPostIds(store, Object.values(dates));
 
+  const puzzles = [...numbers]
+    .map(([date, number]): CollectionPuzzle => ({
+      date,
+      number,
+      postId: posts[date] ?? null,
+      finished: finished.has(date),
+    }))
+    // A puzzle with neither a post nor a result has nothing to show or open.
+    .filter((puzzle) => puzzle.postId !== null || puzzle.finished)
+    .sort((a, b) => a.number - b.number);
+  return { puzzles };
+};
+
+/**
+ * The player's results on the puzzles of the given dates: one for each date that is a puzzle the
+ * player has finished, in the order asked. Only the first COLLECTION_RESULTS_LIMIT dates are
+ * looked at. Empty when logged out.
+ */
+export const getCollectionResults = async (
+  deps: Deps,
+  input: { player: Player | null; dates: readonly string[] }
+): Promise<CollectionResultsResponse> => {
+  const { player } = input;
+  if (!player) return { results: [] };
+  const dates = [...new Set(input.dates)]
+    .filter(isValidDateString)
+    .slice(0, COLLECTION_RESULTS_LIMIT);
   const read = await Promise.all(
-    newest.map(async (puzzle): Promise<CollectionPuzzle | null> => {
-      const [postId, stored] = await Promise.all([
-        store.hGet(puzzleKey(puzzle.date), 'postId'),
-        finished.has(puzzle.date) ? readAttempt(deps, puzzle, player.id) : null,
-      ]);
-      const result =
-        stored && stored.timeMs !== null
-          ? {
-              timeMs: stored.timeMs,
-              found: stored.found,
-              foundAtMs: stored.foundAtMs,
-            }
-          : null;
-      // A puzzle with neither a post nor a result has nothing to show or open.
-      if (postId === undefined && result === null) return null;
-      return { ...puzzle, postId: postId ?? null, result };
+    dates.map(async (date): Promise<CollectionResult | null> => {
+      const stored = await readAttempt(deps, { date, number: 0 }, player.id);
+      if (!stored || stored.timeMs === null) return null;
+      return {
+        date,
+        timeMs: stored.timeMs,
+        found: stored.found,
+        foundAtMs: stored.foundAtMs,
+      };
     })
   );
-  return { puzzles: read.filter((puzzle) => puzzle !== null) };
+  return { results: read.filter((result) => result !== null) };
 };

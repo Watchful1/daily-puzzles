@@ -3,7 +3,7 @@ import type { AppInfo } from '../../shared/apps.ts';
 import { formatPuzzleDate } from '../../shared/format.ts';
 import { isValidDateString, puzzleDateAt } from '../../shared/puzzle.ts';
 import { MAX_TRANSACTION_ATTEMPTS } from './constants.ts';
-import { datesKey, metaKey, postKey, puzzleKey } from './keys.ts';
+import { datesKey, metaKey, postKey, postsKey, puzzleKey } from './keys.ts';
 import { isRecord } from '../../shared/guards.ts';
 import { parseNumber } from './parse.ts';
 import type { Store, StoreOp } from './store.ts';
@@ -166,6 +166,7 @@ const recordPost = async (
           fields: { postId, number: String(number) },
         },
         { kind: 'set', key: postKey(postId), value: date },
+        { kind: 'hSet', key: postsKey, fields: { [date]: postId } },
         {
           kind: 'hSet',
           key: metaKey,

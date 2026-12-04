@@ -5,7 +5,7 @@
 export const MAX_TIME_MS = 3_600_000;
 
 /** How many players the leaderboard lists before the viewer's own entry. */
-export const LEADERBOARD_SIZE = 10;
+export const LEADERBOARD_SIZE = 50;
 
 /**
  * The fewest finishers a puzzle needs before the app shows statistics about the field (the
@@ -25,3 +25,9 @@ export const MAX_MESSAGE_LENGTH = 200;
 /** Reddit usernames are 3 to 20 characters of letters, digits, `_` and `-`. */
 export const USERNAME_MIN_LENGTH = 3;
 export const USERNAME_MAX_LENGTH = 20;
+
+/**
+ * The most results one request to /api/collection/results answers with; the client asks for no
+ * more at a time.
+ */
+export const COLLECTION_RESULTS_LIMIT = 60;

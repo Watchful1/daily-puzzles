@@ -28,6 +28,10 @@ type ReadyScreenProps = {
   onLogin: () => void;
   /** False for an older puzzle, which gets a note that it will not change the streak. */
   isCurrent: boolean;
+  /** True for a player who has finished a puzzle before: the tutorial stays out of their way. */
+  returning: boolean;
+  /** The viewer's streak of daily puzzles, shown for the current puzzle; 0 for none. */
+  streak: number;
   /** Players who challenged the viewer; the fastest is called out above the rules. */
   challengedBy: readonly IncomingChallenge[];
   starting: boolean;
@@ -64,6 +68,8 @@ export const ReadyScreen = ({
   unrankedTime,
   onLogin,
   isCurrent,
+  returning,
+  streak,
   challengedBy,
   starting,
   error,
@@ -74,10 +80,11 @@ export const ReadyScreen = ({
   const app = useApp();
   const kit = useKit();
   const { look } = useLook();
-  // The tutorial opens by itself the first time this device reaches this screen. Opening it never
-  // starts the game; the board stays hidden until Play is pressed.
+  // The tutorial opens by itself the first time this device reaches this screen, unless the
+  // player has finished a puzzle before. Opening it never starts the game; the board stays hidden
+  // until Play is pressed.
   const [tutorial, setTutorial] = useState<'closed' | 'first' | 'chosen'>(() =>
-    readTutorialSeen() ? 'closed' : 'first'
+    readTutorialSeen() || returning ? 'closed' : 'first'
   );
   useEffect(() => {
     if (tutorial === 'first') markTutorialSeen();
@@ -186,7 +193,7 @@ export const ReadyScreen = ({
       <div className="flex justify-center gap-2">
         <Button
           size="compact"
-          variant="primary"
+          variant={returning ? 'secondary' : 'primary'}
           onClick={() => setTutorial('chosen')}
         >
           ▶ Watch the tutorial
@@ -216,6 +223,9 @@ export const ReadyScreen = ({
           {starting ? 'Starting…' : error !== null ? 'Try again' : 'Play'}
         </Button>
         <p className="text-center text-xs text-muted">
+          {isCurrent && streak > 0 && (
+            <span className="font-bold text-ink">Streak {streak}. </span>
+          )}
           The timer starts when you press Play and keeps running if you leave.
         </p>
       </div>

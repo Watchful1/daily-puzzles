@@ -1,4 +1,4 @@
-// TODO(before launch): nothing calls deleteUserData yet. See "Before launch" in docs/todo.md.
+import { DONE_INDEX_MAX } from './constants.ts';
 import {
   attemptKey,
   avatarsKey,
@@ -6,40 +6,83 @@ import {
   challengesToKey,
   datesKey,
   doneKey,
+  goneKey,
   joinedKey,
   mutedKey,
   leaderboardKey,
   nameIdsKey,
   namesKey,
+  playersKey,
   statsKey,
 } from './keys.ts';
 import type { Deps } from './types.ts';
 
+/** How many puzzle dates are worked on at once. */
+const DATES_AT_ONCE = 20;
+
+/** The leaderboard member that stands in for a removed player: nothing of theirs is in it. */
+const anonymousMember = (): string => `gone:${crypto.randomUUID()}`;
+
 /**
- * Removes everything stored for a user: their leaderboard entry and attempt on every puzzle
- * date, their index of finished puzzles, their stats, joined flag, sound choice, avatar and username, and the challenges they sent or received (the
- * copies other players' records hold of a challenge they received are removed with it).
- * Puzzle dates come from the number-to-date index.
- * Not called from anywhere yet; it exists for account-deletion handling.
+ * Removes everything stored for a user: their attempt on every puzzle (the posted ones and any
+ * others in their index of finished puzzles), that index, their stats, joined flag, sound
+ * choice, avatar and username, the record that they have played, and the challenges they sent
+ * or received, including the copies in other players' records.
+ *
+ * Their times stay on the leaderboards under a member that holds nothing of theirs, shown as
+ * "[deleted]", so every other player keeps their place and the count of finishers.
+ *
+ * The username goes last: a run that stops partway still finds everything on the next try.
+ * The sweep for deleted accounts calls it (`sweepAccounts` in accountSweep.ts).
  */
 export const deleteUserData = async (
   deps: Deps,
   userId: string
 ): Promise<void> => {
   const { store } = deps;
-  const dates = Object.values(await store.hGetAll(datesKey));
-  const name = await store.hGet(namesKey, userId);
+  const [posted, done, name] = await Promise.all([
+    store.hGetAll(datesKey),
+    store.zLowest(doneKey(userId), DONE_INDEX_MAX),
+    store.hGet(namesKey, userId),
+  ]);
+  const dates = Object.values(posted);
   const lower = name?.toLowerCase();
-  for (const date of dates) {
-    await store.zRem(leaderboardKey(date), [userId]);
-    // Challenges the user sent also live under each challenged username.
-    const sent = await store.hGetAll(challengesByKey(date, userId));
-    for (const challenged of Object.keys(sent)) {
-      await store.hDel(challengesToKey(date, challenged), [userId]);
+
+  const clearDate = async (date: string): Promise<void> => {
+    const board = leaderboardKey(date);
+    const [score, sent, received] = await Promise.all([
+      store.zScore(board, userId),
+      store.hGetAll(challengesByKey(date, userId)),
+      lower === undefined
+        ? Promise.resolve({})
+        : store.hGetAll(challengesToKey(date, lower)),
+    ]);
+    if (score !== undefined) {
+      await store.zAdd(board, anonymousMember(), score);
+      await store.zRem(board, [userId]);
     }
+    // A challenge is stored twice: under its sender and under the challenged username.
+    await Promise.all([
+      ...Object.keys(sent).map((challenged) =>
+        store.hDel(challengesToKey(date, challenged), [userId])
+      ),
+      ...(lower === undefined
+        ? []
+        : Object.keys(received).map((sender) =>
+            store.hDel(challengesByKey(date, sender), [lower])
+          )),
+    ]);
+  };
+  for (let at = 0; at < dates.length; at += DATES_AT_ONCE) {
+    await Promise.all(dates.slice(at, at + DATES_AT_ONCE).map(clearDate));
   }
+
+  const attemptDates = new Set([
+    ...dates,
+    ...done.map((entry) => entry.member),
+  ]);
   await store.del([
-    ...dates.map((date) => attemptKey(date, userId)),
+    ...[...attemptDates].map((date) => attemptKey(date, userId)),
     ...dates.map((date) => challengesByKey(date, userId)),
     ...(lower === undefined
       ? []
@@ -47,9 +90,11 @@ export const deleteUserData = async (
     statsKey(userId),
     doneKey(userId),
   ]);
-  await store.hDel(namesKey, [userId]);
+  if (lower !== undefined) await store.hDel(nameIdsKey, [lower]);
   await store.hDel(avatarsKey, [userId]);
   await store.hDel(joinedKey, [userId]);
   await store.hDel(mutedKey, [userId]);
-  if (lower !== undefined) await store.hDel(nameIdsKey, [lower]);
+  await store.hDel(playersKey, [userId]);
+  await store.hDel(goneKey, [userId]);
+  await store.hDel(namesKey, [userId]);
 };

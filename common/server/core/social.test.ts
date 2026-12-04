@@ -40,6 +40,8 @@ const challenge = (
     message?: string | null;
     preview?: string;
     on?: PuzzleRef;
+    /** False to send the challenge without having been warned; the default is true. */
+    confirmed?: boolean;
   } = {}
 ): Promise<Result<ChallengeResponse>> => {
   const friend = username.replace(/^\/?u\//i, '');
@@ -57,6 +59,7 @@ const challenge = (
         timeMs: options.timeMs ?? 30_000,
         message: options.message ?? null,
       }),
+    confirmed: options.confirmed ?? true,
     postTopLevelComment: env.user.actions.postTopLevelComment,
   });
 };
@@ -325,6 +328,23 @@ void test('a challenge to someone who already finished is settled and answered a
       text: "u/bob finished in 0:20.0 and beat u/alice's 0:30.0.",
     },
   ]);
+});
+
+void test('a challenge to someone who already finished is posted only once confirmed', async () => {
+  const env = await withAlice();
+  await finishPuzzle(env, bob, puzzle, 20_000);
+  const warned = failure(
+    await challenge(env, alice, 'Bob', { confirmed: false })
+  );
+  assert.equal(warned.status, 409);
+  assert.equal(warned.code, 'already_finished');
+  assert.equal(warned.detail, '20000');
+  assert.match(warned.message, /u\/Bob already finished/);
+  assert.deepEqual(env.user.topLevel, []);
+  const init = await getInit(env.deps, { player: alice, puzzle });
+  assert.deepEqual(init.challenges, []);
+  // Someone who has not finished needs no confirmation.
+  ok(await challenge(env, alice, 'carol', { confirmed: false }));
 });
 
 void test('a challenge to a user who never plays stays pending', async () => {

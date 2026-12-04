@@ -8,6 +8,7 @@ export const redisStore: Store = {
   },
   hGet: (key, field) => redis.hGet(key, field),
   hGetAll: (key) => redis.hGetAll(key),
+  hKeys: (key) => redis.hKeys(key),
   hSet: async (key, fields) => {
     await redis.hSet(key, fields);
   },

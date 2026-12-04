@@ -41,7 +41,8 @@ type ChallengeDialogProps = {
 
 /**
  * "Challenge a friend": a username, an optional message and the exact comment. The challenge is
- * posted only when the player presses "Post challenge as me".
+ * posted only when the player presses "Post challenge as me", and when the challenged user has
+ * already finished, only after the player is told so and presses "Post anyway".
  */
 export const ChallengeDialog = ({
   username,
@@ -86,12 +87,14 @@ export const ChallengeDialog = ({
 
   const post = async () => {
     if (name === null || preview === null || !canPost(flow, true)) return;
+    const confirmed = flow.notice?.kind === 'finished';
     dispatch({ type: 'submit' });
     try {
       const response = await sendChallenge(
         name,
         messageForRequest(message),
-        preview
+        preview,
+        confirmed
       );
       onSent(response.challenges, response.challengesLeft, name);
     } catch (error) {
@@ -101,11 +104,14 @@ export const ChallengeDialog = ({
           detail: errorDetail(error),
           message: errorMessage(error),
         },
-        name
+        name,
+        timeMs
       );
       if (failure.kind === 'changed') {
         dispatch({ type: 'changed', text: failure.text });
         onStale();
+      } else if (failure.kind === 'finished') {
+        dispatch({ type: 'finished', message: failure.message });
       } else {
         dispatch({ type: 'failed', message: failure.message });
       }
@@ -188,7 +194,8 @@ export const ChallengeDialog = ({
             }}
           />
         )}
-        {flow.notice?.kind === 'error' && (
+        {(flow.notice?.kind === 'error' ||
+          flow.notice?.kind === 'finished') && (
           <p role="alert" className="text-xs font-semibold text-bad">
             {flow.notice.message}
           </p>

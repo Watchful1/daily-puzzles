@@ -1,6 +1,6 @@
 // The parts of the server that talk to Reddit. Core game logic never imports this file.
 import { context, reddit } from '@devvit/web/server';
-import { isT1, isT3 } from '@devvit/web/shared';
+import { isT1, isT2, isT3 } from '@devvit/web/shared';
 import type { AppInfo } from '../shared/apps.ts';
 import type { PostCreator } from './core/puzzles.ts';
 import type { AppActions, UserActions } from './core/redditActions.ts';
@@ -82,6 +82,10 @@ export const createAppActions = (app: AppInfo): AppActions => ({
   },
   userExists: async (username) =>
     (await reddit.getUserByUsername(username)) !== undefined,
+  accountExists: async (userId) => {
+    if (!isT2(userId)) throw new Error(`Not a user id: ${userId}`);
+    return (await reddit.getUserById(userId)) !== undefined;
+  },
 });
 
 /**

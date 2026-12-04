@@ -29,7 +29,8 @@ import {
 } from './layout.ts';
 import type { SplitsLayout } from './layout.ts';
 import { describeSplitRow, formatSplit, longestSplit } from './splits.ts';
-import { leaderboardPages } from './leaderboard.ts';
+import { leaderboardPages, pageOfMe } from './leaderboard.ts';
+import { LEADERBOARD_SIZE } from '../../shared/constants.ts';
 import { resultFromInit } from './result.ts';
 import {
   elapsedMs,
@@ -124,7 +125,7 @@ const INIT_EXTRA = {
   admin: false,
 };
 
-void test('leaderboard shows all ten rows and the pinned player when they fit', () => {
+void test('leaderboard shows every row and the pinned player when they fit', () => {
   const top = Array.from({ length: 12 }, (_, i) => entry(i + 1));
   const board: Leaderboard = {
     top,
@@ -132,13 +133,14 @@ void test('leaderboard shows all ten rows and the pinned player when they fit', 
     totalPlayers: 50,
     standing: NO_STANDING,
   };
-  const view = leaderboardPages(board, 11 * 28);
+  const view = leaderboardPages(board, 13 * 28);
   assert.equal(view.pages.length, 1);
-  assert.equal(view.pages[0]?.length, 10);
+  assert.equal(view.pages[0]?.length, 12);
   assert.equal(view.me?.rank, 40);
+  assert.equal(pageOfMe(view), 0);
 });
 
-void test('leaderboard pages the top ten when the rows do not fit, keeping the player pinned', () => {
+void test('leaderboard pages the rows when they do not fit, keeping the player pinned', () => {
   const top = Array.from({ length: 12 }, (_, i) => entry(i + 1));
   const board: Leaderboard = {
     top,
@@ -151,17 +153,30 @@ void test('leaderboard pages the top ten when the rows do not fit, keeping the p
   assert.equal(view.me?.rank, 40);
   assert.deepEqual(
     view.pages.map((page) => page.length),
-    [4, 4, 2]
+    [4, 4, 4]
   );
   assert.equal(view.pages[0]?.[0]?.rank, 1);
-  assert.equal(view.pages.flat().length, 10);
+  assert.equal(view.pages.flat().length, 12);
+});
+
+void test('leaderboard opens on the page that lists the player, and lists no more than the limit', () => {
+  const top = Array.from({ length: LEADERBOARD_SIZE + 5 }, (_, i) =>
+    entry(i + 1, i === 9)
+  );
+  const view = leaderboardPages(
+    { top, me: entry(10, true), totalPlayers: 80, standing: NO_STANDING },
+    7 * 28
+  );
+  assert.equal(view.pages.flat().length, LEADERBOARD_SIZE);
+  // Four rows a page: rank 10 is on the third.
+  assert.equal(pageOfMe(view), 2);
 });
 
 void test('leaderboard does not pin the player when they are on the only page', () => {
   const top = Array.from({ length: 12 }, (_, i) => entry(i + 1, i === 3));
   const view = leaderboardPages(
     { top, me: entry(4, true), totalPlayers: 12, standing: NO_STANDING },
-    11 * 28
+    12 * 28
   );
   assert.equal(view.me, null);
   assert.equal(view.pages.length, 1);

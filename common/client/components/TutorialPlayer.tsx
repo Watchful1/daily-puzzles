@@ -10,7 +10,7 @@ import { useApp } from '../hooks/useApp.ts';
 import { useViewport } from '../hooks/useViewport.ts';
 import { useLook } from '../hooks/useLook.ts';
 import { usePalette } from '../hooks/usePalette.ts';
-import { clockFor, initialClock } from '../logic/tutorialClock.ts';
+import { clockFor, HOLD_MS, initialClock } from '../logic/tutorialClock.ts';
 import type {
   ExampleScene,
   Property,
@@ -21,8 +21,10 @@ import {
   oddOneOut,
   propertyLabel,
   relationOf,
+  sceneEndMs,
   sceneHeading,
   sceneName,
+  sceneStartMs,
   sceneSummary,
   stepCaption,
   storyFor,
@@ -125,7 +127,8 @@ export type TutorialPlayerProps = {
   doneLabel: string;
   onDone: () => void;
   /** An optional extra way on from the closing card, such as the written rules. */
-  more?: { label: string; onClick: () => void };
+  /** `short` is the label where the view is too narrow for `label`. */
+  more?: { label: string; short?: string; onClick: () => void };
 };
 
 /** The index of the step that checks the property: its own check, or the one for every property. */
@@ -137,9 +140,9 @@ const stepIndexInScene = (scene: ExampleScene, property: Property): number =>
   );
 
 /**
- * The animated tutorial. One clock drives it: it plays through the three examples and rests on the
- * closing card, a scene picked by hand loops until the player moves on, and with reduced motion it
- * is a row of still frames stepped with the arrows.
+ * The animated tutorial, in four scenes: three examples and the closing card. One clock drives
+ * it: each example plays once and holds on its last frame until the player goes on to the next
+ * scene, and with reduced motion it is a row of still frames stepped with the arrows.
  */
 export const TutorialPlayer = ({
   exitLabel,
@@ -155,7 +158,7 @@ export const TutorialPlayer = ({
   const compact = height < 400;
   const reduced = useReducedMotion();
   const story = storyFor(app);
-  const { reducer, currentSceneIndex, isFinished } = useMemo(
+  const { reducer, currentSceneIndex, isFinished, isHeld } = useMemo(
     () => clockFor(story),
     [story]
   );
@@ -197,6 +200,7 @@ export const TutorialPlayer = ({
   const closingScene = story.scenes[lastSceneIndex];
   const onClosing = sceneIndex === lastSceneIndex;
   const finished = isFinished(clock);
+  const held = isHeld(clock);
   const wide = width >= 380;
 
   // The closing card's primary button takes focus when the player was already using the controls.
@@ -240,7 +244,6 @@ export const TutorialPlayer = ({
         ? shown.isTern
         : true;
   const sceneStep = item.stepIndex;
-  const progress = Math.min(1, clock.elapsedMs / story.totalMs);
 
   const prevDisabled = reduced ? timelineIndex === 0 : sceneIndex === 0;
   const nextDisabled = reduced
@@ -254,7 +257,64 @@ export const TutorialPlayer = ({
   const itemMaxWidth = look.fillsRow
     ? undefined
     : (compact ? ROUND_ITEM_COMPACT : ROUND_ITEM_HEIGHT) * look.itemAspect;
-  const rowHeight = compact ? 'min-h-9 h-9' : '';
+
+  const prevButton = (
+    <Button
+      size="tight"
+      className="grid place-items-center"
+      aria-label={prevLabel}
+      aria-disabled={prevDisabled}
+      onClick={() => {
+        if (!prevDisabled) {
+          dispatch({ type: reduced ? 'prevStep' : 'prevScene' });
+        }
+      }}
+    >
+      <Icon name="prev" />
+    </Button>
+  );
+  const nextButton = (
+    <Button
+      size="compact"
+      variant="primary"
+      className={`relative flex items-center gap-1 overflow-hidden ${held ? 'tut-next-ready' : ''}`}
+      aria-label={nextLabel}
+      aria-disabled={nextDisabled}
+      onClick={() => {
+        if (!nextDisabled) {
+          dispatch({ type: reduced ? 'nextStep' : 'nextScene' });
+        }
+      }}
+    >
+      {held && (
+        <span
+          className="tut-next-fill"
+          style={{ width: `${(clock.heldMs / HOLD_MS) * 100}%` }}
+          aria-hidden="true"
+        />
+      )}
+      <span className="relative flex items-center gap-1">
+        Next
+        <Icon name="next" />
+      </span>
+    </Button>
+  );
+  const pauseButton = reduced ? null : (
+    <Button
+      size="tight"
+      className="grid place-items-center"
+      aria-label="Pause"
+      aria-pressed={!clock.running}
+      onClick={() => dispatch({ type: 'toggle' })}
+    >
+      <Icon name={clock.running ? 'pause' : 'play'} />
+    </Button>
+  );
+  const exitButton = (
+    <Button size="compact" onClick={onExit}>
+      {exitLabel}
+    </Button>
+  );
 
   return (
     <div
@@ -263,6 +323,9 @@ export const TutorialPlayer = ({
     >
       <p className="sr-only" aria-live="polite">
         {sceneSummary(app, scene, look, palette)}
+        {!reduced && !onClosing
+          ? ' The tutorial goes on by itself; Pause keeps it here.'
+          : ''}
       </p>
 
       <div
@@ -390,12 +453,18 @@ export const TutorialPlayer = ({
             <Button size="compact" variant="primary" onClick={onDone}>
               {doneLabel}
             </Button>
-            <Button size="compact" onClick={() => dispatch({ type: 'replay' })}>
-              Replay
-            </Button>
-            {more !== undefined && (
+            {/* The single row of a short view has neither of these. */}
+            {compact && (
+              <Button
+                size="compact"
+                onClick={() => dispatch({ type: 'replay' })}
+              >
+                Replay
+              </Button>
+            )}
+            {compact && more !== undefined && (
               <Button size="compact" onClick={more.onClick}>
-                {more.label}
+                {more.short ?? more.label}
               </Button>
             )}
           </div>
@@ -408,85 +477,90 @@ export const TutorialPlayer = ({
         )}
       </div>
 
-      <div
-        className="h-1 overflow-hidden rounded-full bg-line"
-        aria-hidden="true"
-      >
-        <div
-          className="tut-progress h-full bg-accent"
-          style={{ width: `${progress * 100}%` }}
-        />
-      </div>
-
-      <div className={`flex items-center justify-center gap-1 ${rowHeight}`}>
-        <Button
-          size="tight"
-          aria-label={prevLabel}
-          disabled={prevDisabled}
-          onClick={() => dispatch({ type: reduced ? 'prevStep' : 'prevScene' })}
-        >
-          <Icon name="prev" />
-        </Button>
-        <div className="flex items-center">
-          {story.scenes.map((s, i) => (
-            <button
+      <div className="flex gap-1" aria-hidden="true">
+        {story.scenes.map((s, i) => {
+          const start = sceneStartMs(story, i);
+          const length = sceneEndMs(story, i) - start;
+          const done = Math.min(
+            1,
+            Math.max(0, (clock.elapsedMs - start + 1) / length)
+          );
+          return (
+            <div
               key={sceneName(s, app)}
-              type="button"
-              aria-label={`${sceneName(s, app)}, scene ${i + 1} of ${story.scenes.length}`}
-              aria-current={i === sceneIndex ? 'step' : undefined}
-              className="tut-dot"
-              data-current={i === sceneIndex}
-              onClick={() => dispatch({ type: 'seekScene', sceneIndex: i })}
-            />
-          ))}
-        </div>
-        <Button
-          size="tight"
-          aria-label={nextLabel}
-          disabled={nextDisabled}
-          onClick={() => dispatch({ type: reduced ? 'nextStep' : 'nextScene' })}
-        >
-          <Icon name="next" />
-        </Button>
+              className="h-1 flex-1 overflow-hidden rounded-full bg-line"
+            >
+              <div
+                className="tut-progress h-full bg-accent"
+                style={{ width: `${done * 100}%` }}
+              />
+            </div>
+          );
+        })}
       </div>
 
-      <div className={`flex items-center justify-between gap-1 ${rowHeight}`}>
-        <div className="flex gap-1">
-          {!reduced && (
-            <Button
-              size="tight"
-              aria-label={clock.running ? 'Pause' : 'Resume'}
-              onClick={() => dispatch({ type: 'toggle' })}
-            >
-              <Icon name={clock.running ? 'pause' : 'play'} />
-            </Button>
-          )}
-          <Button
-            size="tight"
-            aria-label="Replay from the start"
-            onClick={() => dispatch({ type: 'replay' })}
-          >
-            <Icon name="replay" />
-          </Button>
-          <Button
-            size="tight"
-            aria-label="Skip to the end"
-            onClick={() => dispatch({ type: 'finish' })}
-          >
-            <Icon name="end" />
-          </Button>
+      {/* A short view has room for one row: the scene dots, replay and skip are left out. */}
+      {compact ? (
+        <div className="flex items-center justify-center gap-1">
+          {pauseButton}
+          {prevButton}
+          {nextButton}
+          {exitButton}
         </div>
-        <div className="flex gap-1">
-          {more !== undefined && wide && !onClosing && (
-            <Button size="compact" onClick={more.onClick}>
-              {more.label}
-            </Button>
-          )}
-          <Button size="compact" onClick={onExit}>
-            {exitLabel}
-          </Button>
-        </div>
-      </div>
+      ) : (
+        <>
+          <div className="flex items-center justify-center gap-1">
+            {prevButton}
+            <div className="flex items-center">
+              {story.scenes.map((s, i) => (
+                <button
+                  key={sceneName(s, app)}
+                  type="button"
+                  aria-label={`${sceneName(s, app)}, scene ${i + 1} of ${story.scenes.length}`}
+                  aria-current={i === sceneIndex ? 'step' : undefined}
+                  className="tut-dot"
+                  data-current={i === sceneIndex}
+                  onClick={() => dispatch({ type: 'seekScene', sceneIndex: i })}
+                />
+              ))}
+            </div>
+            {nextButton}
+          </div>
+
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
+            <div className="flex justify-start">
+              {more !== undefined && (
+                <Button size="compact" onClick={more.onClick}>
+                  {wide ? more.label : (more.short ?? more.label)}
+                </Button>
+              )}
+            </div>
+            <div className="flex gap-1">
+              {pauseButton}
+              <Button
+                size="tight"
+                className="grid place-items-center"
+                aria-label="Replay from the start"
+                onClick={() => dispatch({ type: 'replay' })}
+              >
+                <Icon name="replay" />
+              </Button>
+              {/* A narrow view with a button on the left has no room for skip; Next does it. */}
+              {(wide || more === undefined) && (
+                <Button
+                  size="tight"
+                  className="grid place-items-center"
+                  aria-label="Skip to the end"
+                  onClick={() => dispatch({ type: 'finish' })}
+                >
+                  <Icon name="end" />
+                </Button>
+              )}
+            </div>
+            <div className="flex justify-end">{exitButton}</div>
+          </div>
+        </>
+      )}
     </div>
   );
 };

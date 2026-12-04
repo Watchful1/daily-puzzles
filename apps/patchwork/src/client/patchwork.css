@@ -436,23 +436,32 @@
   font-size: 12px;
   font-weight: 700;
   line-height: 20px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .collection-pager {
   display: flex;
   flex: none;
-  gap: 4px;
+  gap: 8px;
 }
 
 .collection-pager button {
-  width: 28px;
-  height: 20px;
-  border-radius: 4px;
+  width: 44px;
+  height: 32px;
+  border-radius: 6px;
   background: #f8f0e0;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   color: #2b2118;
-  font-size: 10px;
-  line-height: 20px;
+  font-size: 14px;
+  line-height: 32px;
+}
+
+/* The page's own focus outline is too dark to see on the mat. */
+.collection-pager button:focus-visible {
+  outline-color: #f8f0e0;
 }
 
 .collection-pager button[aria-disabled='true'] {
@@ -482,6 +491,11 @@
   outline-offset: 1px;
 }
 
+/* A finished quilt whose rows are still loading. */
+.history-quilt[data-loading='true'] {
+  opacity: 0.6;
+}
+
 .history-open {
   position: absolute;
   inset: 0;
@@ -504,6 +518,20 @@
   color: rgba(70, 50, 30, 0.7);
   font-size: 11px;
   font-weight: 700;
+}
+
+/* The puzzle's number on a sewn quilt: a small label in its corner. */
+.history-tag {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(255, 250, 240, 0.88);
+  color: #46321e;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 12px;
 }
 
 /*

@@ -1,6 +1,8 @@
 // Redis key layout. All values are strings; hashes hold string fields.
 //
 //   tern:meta                      hash    counter       last puzzle number handed out
+//                                          sweepCursor   the last user id the sweep for deleted
+//                                                        accounts looked at
 //                                          latestNumber  number of the most recently posted puzzle
 //   tern:dates                     hash    puzzle number -> puzzle date, for every claimed puzzle
 //   tern:puzzle:<date>             hash    number        puzzle number for this puzzle date
@@ -12,6 +14,8 @@
 //                                                        same as claimedAt/claimToken, for adding
 //                                                        the pinned comment
 //   tern:post:<postId>             string  the puzzle date (fallback when postData is missing)
+//   tern:posts                     hash    puzzle date -> Reddit post id, for every puzzle with a
+//                                          post (the same ids as in tern:puzzle:<date>, in one read)
 //   tern:attempt:<date>:<userId>   hash    startedAt     ms epoch of the ranked attempt's start
 //                                          found         JSON array of terns, in found order
 //                                          foundAtMs     JSON array of split times in ms from
@@ -20,11 +24,18 @@
 //                                          timeMs        set once, when the sixth tern is found
 //                                          newBest       "1" if the completion set the best time
 //                                          shared        "1" once the time has been commented
-//   tern:lb:<date>                 zset    member = userId,
+//   tern:lb:<date>                 zset    member = userId (or "gone:<random>" for a player
+//                                          whose account was deleted, so the others keep their
+//                                          places),
 //                                          score = timeMs + finishOrder / 1e6 (lower is better;
 //                                          finishOrder is the number of players already on that
 //                                          leaderboard, so an earlier finisher ranks ahead on
 //                                          equal times)
+//   tern:players                   hash    userId -> "1" once the player has started a puzzle, so
+//                                          that a player who never finishes is still known to the
+//                                          sweep for deleted accounts
+//   tern:gone                      hash    userId -> ms epoch when the sweep first found the
+//                                          account gone; dropped if the account is back
 //   tern:names                     hash    userId -> username, written when a player finishes
 //   tern:avatars                   hash    userId -> snoovatar image URL, written (and refreshed) when
 //                                          a player finishes; no field for players without one
@@ -48,7 +59,10 @@
 
 export const metaKey = 'tern:meta';
 export const datesKey = 'tern:dates';
+export const postsKey = 'tern:posts';
 export const namesKey = 'tern:names';
+export const playersKey = 'tern:players';
+export const goneKey = 'tern:gone';
 export const puzzleKey = (date: string): string => `tern:puzzle:${date}`;
 export const postKey = (postId: string): string => `tern:post:${postId}`;
 export const attemptKey = (date: string, userId: string): string =>

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cardToId, isTern } from '../../shared/cards.ts';
 import type { ClockState } from './tutorialClock.ts';
-import { clockFor, initialClock } from './tutorialClock.ts';
+import { clockFor, HOLD_MS, initialClock } from './tutorialClock.ts';
 import { PROPERTIES, lookById, shownProperties } from './looks.ts';
 import { PALETTES, paletteById } from './palette.ts';
 import {
@@ -33,6 +33,7 @@ const {
   reducer: clockReducer,
   currentSceneIndex,
   isFinished,
+  isHeld,
 } = clockFor(TERN_STORY);
 const sceneStartMs = (i: number) => storySceneStartMs(TERN_STORY, i);
 const sceneEndMs = (i: number) => storySceneEndMs(TERN_STORY, i);
@@ -52,8 +53,8 @@ void test('the storyboard has three example scenes then the closing card', () =>
   );
 });
 
-void test('the total length is between 18 and 23 seconds', () => {
-  assert.ok(TOTAL_MS >= 18000 && TOTAL_MS <= 23000, `total ${TOTAL_MS}`);
+void test('the total length is between 28 and 38 seconds', () => {
+  assert.ok(TOTAL_MS >= 28_000 && TOTAL_MS <= 38_000, `total ${TOTAL_MS}`);
   const sum = STORY.flatMap((scene) => scene.steps).reduce(
     (total, step) => total + step.durationMs,
     0
@@ -63,10 +64,10 @@ void test('the total length is between 18 and 23 seconds', () => {
 
 void test('scene lengths follow the plan and the timeline is contiguous', () => {
   const length = (i: number) => sceneEndMs(i) - sceneStartMs(i);
-  assert.ok(length(0) >= 6500 && length(0) <= 8500);
-  assert.ok(length(1) >= 6500 && length(1) <= 8500);
-  assert.ok(length(2) >= 3500 && length(2) <= 5000);
-  assert.ok(length(3) >= 1500 && length(3) <= 2500);
+  assert.ok(length(0) >= 10_500 && length(0) <= 13_700);
+  assert.ok(length(1) >= 10_500 && length(1) <= 13_700);
+  assert.ok(length(2) >= 5600 && length(2) <= 8100);
+  assert.ok(length(3) >= 2400 && length(3) <= 4100);
   let at = 0;
   for (const item of TIMELINE) {
     assert.equal(item.startMs, at);
@@ -134,7 +135,7 @@ void test('every caption stays up long enough to read', () => {
   for (const app of [TERN, PATCHWORK]) {
     for (const item of storyFor(app).timeline) {
       assert.ok(item.durationMs >= 700, `${item.step.kind} ${item.durationMs}`);
-      if (item.step.kind !== 'intro') assert.ok(item.durationMs >= 900);
+      if (item.step.kind !== 'intro') assert.ok(item.durationMs >= 1200);
     }
   }
 });
@@ -229,23 +230,93 @@ const run = (
 void test('the clock starts playing, and not with reduced motion', () => {
   assert.equal(initialClock(false).running, true);
   assert.equal(initialClock(true).running, false);
-  assert.equal(initialClock(false).looping, false);
 });
 
-void test('ticks advance time and play straight through every scene to the end', () => {
-  let state = initialClock(false);
-  const seen = new Set<number>();
-  for (let i = 0; i < 600 && !isFinished(state); i++) {
+/** Ticks a playing clock until its scene rests on its last frame. */
+const playToRest = (from: ClockState): ClockState => {
+  let state = from;
+  for (let i = 0; i < 2000 && !isHeld(state); i++) {
     state = clockReducer(state, { type: 'tick', dtMs: 50 });
-    seen.add(currentSceneIndex(state));
   }
-  assert.deepEqual([...seen].sort(), [0, 1, 2, 3]);
+  return state;
+};
+
+void test('each example plays to its end and rests there for exactly the hold', () => {
+  let state = initialClock(false);
+  for (const scene of [0, 1]) {
+    state = playToRest(state);
+    assert.equal(currentSceneIndex(state), scene);
+    assert.equal(state.elapsedMs, sceneEndMs(scene) - 1);
+    assert.equal(state.running, true);
+    // The picture stays still until the last millisecond of the hold.
+    const resting = clockReducer(state, {
+      type: 'tick',
+      dtMs: HOLD_MS - 1 - state.heldMs,
+    });
+    assert.equal(resting.elapsedMs, state.elapsedMs);
+    assert.equal(resting.heldMs, HOLD_MS - 1);
+    assert.equal(isHeld(resting), true);
+    state = clockReducer(resting, { type: 'tick', dtMs: 1 });
+    assert.equal(currentSceneIndex(state), scene + 1);
+    assert.equal(state.elapsedMs, sceneStartMs(scene + 1));
+    assert.equal(state.heldMs, 0);
+    assert.equal(isHeld(state), false);
+  }
+});
+
+void test('pausing stops the rest, and Next cuts it short', () => {
+  const resting = clockReducer(playToRest(initialClock(false)), {
+    type: 'tick',
+    dtMs: 1000,
+  });
+  const paused = run(resting, { type: 'pause' }, { type: 'tick', dtMs: 9000 });
+  assert.equal(isHeld(paused), true);
+  assert.equal(paused.heldMs, resting.heldMs);
+  const resumed = run(paused, { type: 'play' }, { type: 'tick', dtMs: 500 });
+  assert.equal(resumed.heldMs, resting.heldMs + 500);
+  const next = run(resting, { type: 'nextScene' });
+  assert.equal(currentSceneIndex(next), 1);
+  assert.equal(next.running, true);
+  assert.equal(next.heldMs, 0);
+});
+
+void test('a paused tutorial stays paused when the player changes scene', () => {
+  const paused = run(
+    initialClock(false),
+    { type: 'tick', dtMs: 500 },
+    { type: 'pause' }
+  );
+  for (const action of [
+    { type: 'nextScene' },
+    { type: 'seekScene', sceneIndex: 2 },
+    { type: 'prevScene' },
+  ] as const) {
+    const state = run(paused, action);
+    assert.equal(state.running, false, action.type);
+    assert.equal(
+      clockReducer(state, { type: 'tick', dtMs: 60_000 }).elapsedMs,
+      state.elapsedMs
+    );
+  }
+});
+
+void test('after the last example rests, the closing card plays through and stops', () => {
+  const last = STORY.length - 1;
+  let state = playToRest(
+    run(initialClock(false), { type: 'seekScene', sceneIndex: last - 1 })
+  );
+  state = clockReducer(state, { type: 'tick', dtMs: HOLD_MS });
+  assert.equal(currentSceneIndex(state), last);
+  assert.equal(state.elapsedMs, sceneStartMs(last));
+  assert.equal(state.running, true);
+  assert.equal(isFinished(state), false);
+  state = clockReducer(state, { type: 'tick', dtMs: 60_000 });
   assert.equal(state.elapsedMs, TOTAL_MS);
   assert.equal(state.running, false);
-  assert.equal(
-    clockReducer(state, { type: 'tick', dtMs: 50 }).elapsedMs,
-    TOTAL_MS
-  );
+  assert.equal(isHeld(state), false);
+  assert.equal(isFinished(state), true);
+  // From the end, going back plays the scene.
+  assert.equal(run(state, { type: 'prevScene' }).running, true);
 });
 
 void test('pause stops time and resume continues from the same point', () => {
@@ -282,7 +353,6 @@ void test('replay goes back to the start and plays', () => {
   );
   assert.equal(state.elapsedMs, 0);
   assert.equal(state.running, true);
-  assert.equal(state.looping, false);
 });
 
 void test('finish rests on the closing card', () => {
@@ -292,30 +362,29 @@ void test('finish rests on the closing card', () => {
   assert.equal(currentSceneIndex(state), STORY.length - 1);
 });
 
-void test('seeking to an example scene plays it and loops it until the player moves on', () => {
+void test('seeking to an example scene plays it once from its start', () => {
   let state = run(initialClock(false), { type: 'seekScene', sceneIndex: 1 });
   assert.equal(state.elapsedMs, sceneStartMs(1));
-  assert.equal(state.looping, true);
   assert.equal(state.running, true);
+  assert.equal(isHeld(state), false);
   const length = sceneEndMs(1) - sceneStartMs(1);
   state = clockReducer(state, { type: 'tick', dtMs: length + 250 });
   assert.equal(currentSceneIndex(state), 1);
-  assert.equal(state.elapsedMs, sceneStartMs(1) + 250);
-  assert.equal(state.running, true);
+  assert.equal(state.elapsedMs, sceneEndMs(1) - 1);
+  assert.equal(isHeld(state), true);
   state = run(state, { type: 'nextScene' });
   assert.equal(currentSceneIndex(state), 2);
-  assert.equal(state.looping, true);
+  assert.equal(state.running, true);
   state = run(state, { type: 'prevScene' }, { type: 'prevScene' });
   assert.equal(currentSceneIndex(state), 0);
   state = run(state, { type: 'prevScene' });
   assert.equal(currentSceneIndex(state), 0);
 });
 
-void test('seeking to the closing card rests there without looping', () => {
+void test('seeking to the closing card rests there', () => {
   const state = run(initialClock(false), { type: 'seekScene', sceneIndex: 3 });
   assert.equal(state.elapsedMs, TOTAL_MS);
   assert.equal(state.running, false);
-  assert.equal(state.looping, false);
   assert.equal(run(state, { type: 'nextScene' }).elapsedMs, TOTAL_MS);
   assert.equal(
     currentSceneIndex(run(state, { type: 'prevScene' })),
@@ -323,7 +392,7 @@ void test('seeking to the closing card rests there without looping', () => {
   );
 });
 
-void test('a paused loop stays paused and replay clears looping', () => {
+void test('a paused scene stays paused, and is not held', () => {
   const paused = run(
     initialClock(false),
     { type: 'seekScene', sceneIndex: 0 },
@@ -331,7 +400,7 @@ void test('a paused loop stays paused and replay clears looping', () => {
     { type: 'tick', dtMs: 3000 }
   );
   assert.equal(paused.elapsedMs, 0);
-  assert.equal(run(paused, { type: 'replay' }).looping, false);
+  assert.equal(isHeld(paused), false);
 });
 
 void test('reduced motion never advances by itself and steps through the timeline', () => {

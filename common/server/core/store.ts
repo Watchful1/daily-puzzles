@@ -16,6 +16,8 @@ export type Store = {
   set: (key: string, value: string) => Promise<void>;
   hGet: (key: string, field: string) => Promise<string | undefined>;
   hGetAll: (key: string) => Promise<Record<string, string>>;
+  /** The names of the hash's fields. */
+  hKeys: (key: string) => Promise<string[]>;
   hSet: (key: string, fields: Record<string, string>) => Promise<void>;
   /** Sets the field only if it does not exist yet. Returns true if this call set it. */
   hSetIfAbsent: (key: string, field: string, value: string) => Promise<boolean>;

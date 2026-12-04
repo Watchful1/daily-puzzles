@@ -2,6 +2,7 @@
 // player confirms the exact text shown. Pure, so the flow can be tested without a browser.
 import type { ErrorCode } from '../../shared/api.ts';
 import { MAX_MESSAGE_LENGTH } from '../../shared/constants.ts';
+import { formatTime } from '../../shared/format.ts';
 
 export type PostFlowState = {
   phase: 'editing' | 'posting';
@@ -10,13 +11,19 @@ export type PostFlowState = {
    * rank moved). It replaces the local preview until the player edits the dialog.
    */
   serverText: string | null;
-  notice: { kind: 'changed' } | { kind: 'error'; message: string } | null;
+  notice:
+    | { kind: 'changed' }
+    | { kind: 'error'; message: string }
+    /** The challenged user has already finished: the next press posts anyway. */
+    | { kind: 'finished'; message: string }
+    | null;
 };
 
 export type PostFlowEvent =
   | { type: 'edit' }
   | { type: 'submit' }
   | { type: 'changed'; text: string }
+  | { type: 'finished'; message: string }
   | { type: 'failed'; message: string };
 
 export const postFlowStart: PostFlowState = {
@@ -28,7 +35,8 @@ export const postFlowStart: PostFlowState = {
 /**
  * `submit` starts posting (only from editing, so a double tap posts once). `changed` swaps in
  * the server's text and asks the player to confirm again: it never posts by itself. `failed`
- * returns to editing with the reason. An `edit` clears the notice and the server's text, so the
+ * returns to editing with the reason. `finished` returns to editing with the warning that the
+ * challenged user has already finished, keeping the text shown. An `edit` clears the notice and the server's text, so the
  * preview is built locally again.
  */
 export const postFlowReduce = (
@@ -51,6 +59,12 @@ export const postFlowReduce = (
         serverText: event.text,
         notice: { kind: 'changed' },
       };
+    case 'finished':
+      return {
+        ...state,
+        phase: 'editing',
+        notice: { kind: 'finished', message: event.message },
+      };
     case 'failed':
       return {
         ...state,
@@ -66,7 +80,11 @@ export const canPost = (state: PostFlowState, ready: boolean): boolean =>
 
 /** What the post button says. */
 export const postButtonLabel = (state: PostFlowState, idle: string): string =>
-  state.phase === 'posting' ? 'Posting…' : idle;
+  state.phase === 'posting'
+    ? 'Posting…'
+    : state.notice?.kind === 'finished'
+      ? 'Post anyway'
+      : idle;
 
 /** The message field's text cut to MAX_MESSAGE_LENGTH characters (not UTF-16 units). */
 export const limitMessage = (raw: string): string =>
@@ -86,12 +104,14 @@ export type PostFailure =
   | { kind: 'already_shared' }
   /** Reddit cannot take the comment on this post: the dialog closes. */
   | { kind: 'unavailable' }
+  /** The challenged user has already finished: ask before posting. */
+  | { kind: 'finished'; message: string }
   | { kind: 'message'; message: string };
 
 /** The failures of a challenge: the other kinds only happen when sharing. */
 export type ChallengeFailure = Extract<
   PostFailure,
-  { kind: 'changed' | 'message' }
+  { kind: 'changed' | 'finished' | 'message' }
 >;
 
 type FailureInput = {
@@ -122,16 +142,48 @@ export const shareFailure = ({
   return { kind: 'message', message };
 };
 
-/** The failure of POST /api/challenge, with `name` the user that was challenged. */
+/**
+ * The warning that the challenged user has already finished: their time (the failure's
+ * `detail`, in milliseconds) against the player's own, where it is known.
+ */
+export const finishedWarning = (
+  name: string,
+  detail: string | null,
+  ownTimeMs: number
+): string => {
+  const theirTimeMs = detail === null ? Number.NaN : Number(detail);
+  const end = 'The result will be posted as a reply straight away.';
+  if (!Number.isFinite(theirTimeMs)) {
+    return `u/${name} has already finished this puzzle. ${end}`;
+  }
+  const outcome =
+    theirTimeMs < ownTimeMs
+      ? 'and beat your time'
+      : theirTimeMs > ownTimeMs
+        ? 'slower than you'
+        : 'the same as you';
+  return `u/${name} already finished in ${formatTime(theirTimeMs)}, ${outcome}. ${end}`;
+};
+
+/**
+ * The failure of POST /api/challenge, with `name` the user that was challenged and `ownTimeMs`
+ * the player's own time.
+ */
 export const challengeFailure = (
   { code, detail, message }: FailureInput,
-  name: string
+  name: string,
+  ownTimeMs: number
 ): ChallengeFailure => {
   switch (code) {
     case 'share_changed':
       return detail === null
         ? { kind: 'message', message }
         : { kind: 'changed', text: detail };
+    case 'already_finished':
+      return {
+        kind: 'finished',
+        message: finishedWarning(name, detail, ownTimeMs),
+      };
     case 'unknown_user':
       return { kind: 'message', message: 'No Reddit user with that name' };
     case 'already_challenged':

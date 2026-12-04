@@ -1,8 +1,7 @@
 import type { ComponentType } from 'react';
-import type { CollectionPuzzle } from '../../shared/api.ts';
 import type { CollectionState } from '../hooks/useCollection.ts';
 import { useElementSize } from '../hooks/useElementSize.ts';
-import type { CollectionProps } from '../kit.ts';
+import type { CollectedPuzzle, CollectionProps } from '../kit.ts';
 import { Button } from './Button.tsx';
 
 type CollectionPanelProps = {
@@ -11,7 +10,9 @@ type CollectionPanelProps = {
   /** The date of the puzzle on screen, which the look may mark. */
   today: string;
   /** Opens another puzzle's post. */
-  onOpen: (puzzle: CollectionPuzzle) => void;
+  onOpen: (puzzle: CollectedPuzzle) => void;
+  /** Asks for the results of the puzzles of these dates to be loaded. */
+  onNeed: (dates: readonly string[]) => void;
   /** How the look draws the collection. */
   View: ComponentType<CollectionProps>;
 };
@@ -25,6 +26,7 @@ export const CollectionPanel = ({
   onRetry,
   today,
   onOpen,
+  onNeed,
   View,
 }: CollectionPanelProps) => {
   const [setArea, area] = useElementSize();
@@ -44,6 +46,7 @@ export const CollectionPanel = ({
         puzzles={load.puzzles}
         today={today}
         onOpen={onOpen}
+        onNeed={onNeed}
         width={area.width}
         height={area.height}
       />

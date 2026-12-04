@@ -5,13 +5,13 @@ Two daily pattern-matching puzzles for Reddit, built from one codebase as two De
 - **Tern** (`apps/tern`, app `dailytern`, r/DailyTern): cards with symbols, in a grid or on a wheel.
 - **Patchwork** (`apps/patchwork`, app `dailypatchwork`, r/DailyPatchwork): quilt patches on a table; each match found is sewn into a quilt as a row of three.
 
-`docs/design.md` has the rules and decisions. Never call either game or a match by the name of another card game. A match of three is "a tern" in Tern and "a row" in Patchwork; in code it is always a tern (`TernIds`, `findTerns`).
+`docs/design.md` has the rules and decisions and `docs/todo.md` what is left; `docs/` is working notes kept on disk and not committed. Never call either game or a match by the name of another card game. A match of three is "a tern" in Tern and "a row" in Patchwork; in code it is always a tern (`TernIds`, `findTerns`).
 
 ## Layout
 
 - `common/shared`: code and types used by both sides. `apps.ts` holds what differs between the apps (`AppInfo`: id, name, the words for a match and for the items, and `fixed`, the property values every item has; `TERN`, `PATCHWORK`). Patchwork fixes the count, so its patches are all solid and a row is judged on shape, colour and fabric. `api.ts` is the HTTP contract (including the error codes); `cards.ts`, `puzzle.ts` (board and puzzle-day rules; the board is seeded from the app's id and the date), `format.ts` (times, and the exact text of the share, challenge and reply comments and the flair), `standing.ts`, `guards.ts` and `constants.ts` are the game rules and shared helpers.
 - `common/server/core`: game logic written against the `Store` type in `store.ts`, with the app in `Deps.app`. Core modules never import `@devvit/web/server`.
-  - `game.ts` (init, start, guesses, leaderboard, share), `social.ts` (challenge a friend, join), `challenges.ts` (challenge records), `standing.ts` (percentile and histogram from the leaderboard), `redditActions.ts` (the Reddit actions core is given: `deps.reddit` for the app, `UserActions` per request for the player; `fakeReddit.ts` has test fakes), `puzzles.ts` (daily post creation and its claim), `collection.ts` (every posted puzzle with a player's result on the ones they finished), `userData.ts`, `score.ts`, `parse.ts`, `boards.ts`, `keys.ts` (the Redis key layout), `types.ts`, `constants.ts`.
+  - `game.ts` (init, start, guesses, leaderboard, share), `social.ts` (challenge a friend, join), `challenges.ts` (challenge records), `standing.ts` (percentile and histogram from the leaderboard), `redditActions.ts` (the Reddit actions core is given: `deps.reddit` for the app, `UserActions` per request for the player; `fakeReddit.ts` has test fakes), `puzzles.ts` (daily post creation and its claim), `collection.ts` (every posted puzzle, and a player's results on the ones they finished), `accountSweep.ts` (removes the data of Reddit accounts that have stayed gone, on a schedule), `userData.ts`, `score.ts`, `parse.ts`, `boards.ts`, `keys.ts` (the Redis key layout), `types.ts`, `constants.ts`.
   - `admin.ts` holds the moderator and admin tools (`resetAttempt`, `addSampleHistory`, `clearSampleHistory`), written Devvit-free like the rest of core. The menu endpoints live under `/internal/menu/admin/` in `internalRoutes.ts`; the in-app admin panel (`AdminPanel`, shown to the usernames in `ADMIN_USERNAMES`) uses `/api/admin/*` in `apiRoutes.ts`.
   - `apiRoutes.ts` serves `/api/*` and `internalRoutes.ts` serves `/internal/*` (menu, scheduler, install trigger); the `/internal` paths must match every app's `devvit.json`.
   - `redisStore.ts` is the Redis implementation and `memoryStore.ts` the in-memory one used by tests and local play.
@@ -63,7 +63,7 @@ Do not run `npm run dev:tern`, `dev:patchwork`, `deploy:*` or `launch:*` unless 
 
 ## Known gaps
 
-- Removing data for deleted Reddit accounts is not done; see "Before launch" in `docs/todo.md`.
+- The sweep for deleted Reddit accounts (`accountSweep.ts`) has not run on Reddit. Its lookup was tried there by hand: accounts that no longer exist came back as gone, by id and by name, without an error. Whether each of those was deleted or suspended was not checked.
 - The Patchwork app has not been created on Reddit or playtested there.
 
 ## Code style

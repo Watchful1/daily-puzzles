@@ -113,13 +113,21 @@ export const parseShareBody = (body: unknown): ShareBody | null => {
   return { message, preview };
 };
 
-export type ChallengeBody = ShareBody & { username: string };
+export type ChallengeBody = ShareBody & {
+  username: string;
+  confirmed: boolean;
+};
 
-/** Reads `{ username: string, message: string | null, preview: string }`. */
+/**
+ * Reads `{ username: string, message: string | null, preview: string, confirmed?: boolean }`; a
+ * missing `confirmed` is false.
+ */
 export const parseChallengeBody = (body: unknown): ChallengeBody | null => {
   const share = parseShareBody(body);
   if (!share || !isRecord(body)) return null;
   const username = body['username'];
   if (typeof username !== 'string' || username.length > 100) return null;
-  return { ...share, username };
+  const confirmed = body['confirmed'];
+  if (confirmed !== undefined && typeof confirmed !== 'boolean') return null;
+  return { ...share, username, confirmed: confirmed === true };
 };

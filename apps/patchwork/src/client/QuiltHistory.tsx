@@ -1,8 +1,7 @@
 // The player's quilts on the results screen: the finished quilt with its neighbours stacked
 // behind it (the Rows tab), and every puzzle's quilt on the cutting mat (the Quilts tab).
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
-import type { CollectionPuzzle } from '../../../../common/shared/api.ts';
 import type { AppInfo } from '../../../../common/shared/apps.ts';
 import {
   formatPuzzleDate,
@@ -11,6 +10,7 @@ import {
 import { TERNS_PER_BOARD, ternKey } from '../../../../common/shared/cards.ts';
 import { useApp } from '../../../../common/client/hooks/useApp.ts';
 import type {
+  CollectedPuzzle,
   CollectionProps,
   RecordProps,
 } from '../../../../common/client/kit.ts';
@@ -18,32 +18,50 @@ import { formatSplit } from '../../../../common/client/logic/splits.ts';
 import { Quilt } from './PatchworkPlayArea.tsx';
 
 /** "Patchwork #4, Monday, November 30, 2026: 0:41.2", or "...: not finished". */
-const puzzleLabel = (app: AppInfo, puzzle: CollectionPuzzle): string => {
+const puzzleLabel = (app: AppInfo, puzzle: CollectedPuzzle): string => {
   const day = formatPuzzleDate(puzzle.date);
   const name =
     puzzle.number > 0 ? `${app.name} #${puzzle.number}, ${day}` : day;
-  const state =
-    puzzle.result === null ? 'not finished' : formatTime(puzzle.result.timeMs);
-  return `${name}: ${state}`;
+  if (!puzzle.finished) return `${name}: not finished`;
+  return puzzle.result === null
+    ? `${name}: finished`
+    : `${name}: ${formatTime(puzzle.result.timeMs)}`;
+};
+
+/**
+ * Asks for the results of the finished puzzles among these that are not loaded yet. Called by
+ * whatever is about to draw them, so that only the quilts looked at are loaded.
+ */
+const useResults = (
+  puzzles: readonly CollectedPuzzle[],
+  onNeed: (dates: readonly string[]) => void
+): void => {
+  const wanted = puzzles
+    .filter((puzzle) => puzzle.finished && puzzle.result === null)
+    .map((puzzle) => puzzle.date)
+    .join(',');
+  useEffect(() => {
+    if (wanted !== '') onNeed(wanted.split(','));
+  }, [wanted, onNeed]);
 };
 
 type HistoryQuiltProps = {
-  puzzle: CollectionPuzzle;
+  puzzle: CollectedPuzzle;
   block: number;
   binding: number;
   /** True for the puzzle on screen, which is marked and cannot be opened. */
   here: boolean;
-  /** Writes the puzzle's number on a quilt that is not finished. */
+  /** Writes the puzzle's number on the quilt: across a bare one, as a corner tag on a sewn one. */
   numbered?: boolean;
-  onOpen: (puzzle: CollectionPuzzle) => void;
+  onOpen: (puzzle: CollectedPuzzle) => void;
   className?: string;
   style?: CSSProperties;
 };
 
 /**
  * One puzzle's quilt, small: the rows the player sewed, or the bare backing for a puzzle they
- * have not finished. A button over it opens the puzzle's post, unless it is the puzzle on screen
- * or has no post.
+ * have not finished (and, faintly, for a finished one whose rows are still loading). A button
+ * over it opens the puzzle's post, unless it is the puzzle on screen or has no post.
  */
 const HistoryQuilt = ({
   puzzle,
@@ -63,6 +81,7 @@ const HistoryQuilt = ({
       className={`history-quilt ${className}`}
       style={style}
       data-today={here}
+      data-loading={puzzle.finished && puzzle.result === null}
       role={opens ? undefined : 'img'}
       aria-label={opens ? undefined : label}
       title={label}
@@ -74,8 +93,10 @@ const HistoryQuilt = ({
           block={block}
           binding={binding}
         />
-        {numbered && puzzle.result === null && puzzle.number > 0 && (
-          <span className="history-number">#{puzzle.number}</span>
+        {numbered && puzzle.number > 0 && (
+          <span className={puzzle.finished ? 'history-tag' : 'history-number'}>
+            #{puzzle.number}
+          </span>
         )}
       </div>
       {opens && (
@@ -119,7 +140,7 @@ const STACK_SHRINK = 0.88;
 
 type StackProps = {
   /** The quilts to stack, nearest first. */
-  puzzles: readonly CollectionPuzzle[];
+  puzzles: readonly CollectedPuzzle[];
   side: 'older' | 'newer';
   /**
    * How far beyond the finished quilt's edge the stack starts, in px (the newer quilts start
@@ -131,7 +152,7 @@ type StackProps = {
   block: number;
   width: number;
   height: number;
-  onOpen: (puzzle: CollectionPuzzle) => void;
+  onOpen: (puzzle: CollectedPuzzle) => void;
 };
 
 /**
@@ -211,12 +232,16 @@ export const PatchworkRecord = ({
   puzzles,
   today,
   onOpen,
+  onNeed,
   width,
   height,
 }: RecordProps) => {
   const at = puzzles.findIndex((puzzle) => puzzle.date === today);
-  const older = at < 0 ? [] : puzzles.slice(0, at).toReversed();
-  const newer = at < 0 ? [] : puzzles.slice(at + 1);
+  const older =
+    at < 0 ? [] : puzzles.slice(Math.max(0, at - STACK_MAX), at).toReversed();
+  const newer = at < 0 ? [] : puzzles.slice(at + 1, at + 1 + STACK_MAX);
+  useResults(older, onNeed);
+  useResults(newer, onNeed);
   const stacked = older.length > 0 || newer.length > 0;
   const frame = 2 * (RECORD_PAD + RECORD_BINDING);
   const tags = RECORD_GAP + RECORD_TAG_WIDTH;
@@ -283,7 +308,7 @@ export const PatchworkRecord = ({
 const COLLECTION_PAD = 8;
 const COLLECTION_GAP = 8;
 const COLLECTION_BINDING = 2;
-const COLLECTION_HEADER = 28;
+const COLLECTION_HEADER = 36;
 const COLLECTION_MAX_BLOCK = 14;
 const COLLECTION_MIN_BLOCK = 7;
 
@@ -312,12 +337,14 @@ const collectionFit = (
  * the top left and each later one after it, a blank quilt with its number for a puzzle not
  * finished. Each quilt opens its puzzle; the one on screen is marked. The quilts keep one size
  * (smaller only where two lines would not fit), and when there are more lines than fit, the
- * newest are shown and two buttons move through the rest.
+ * newest are shown and two buttons move through the rest. A quilt's rows are loaded when it
+ * comes into view.
  */
 export const PatchworkCollection = ({
   puzzles,
   today,
   onOpen,
+  onNeed,
   width,
   height,
 }: CollectionProps) => {
@@ -333,17 +360,13 @@ export const PatchworkCollection = ({
     block -= 1;
     fit = collectionFit(block, inner.width, inner.height);
   }
-  if (fit.perLine <= 0 || fit.lines <= 0) return null;
-  const lastTop = Math.max(
-    0,
-    Math.ceil(puzzles.length / fit.perLine) - fit.lines
-  );
+  const perLine = Math.max(1, fit.perLine);
+  const lastTop = Math.max(0, Math.ceil(puzzles.length / perLine) - fit.lines);
   const first = Math.min(top ?? lastTop, lastTop);
-  const shown = puzzles.slice(
-    first * fit.perLine,
-    (first + fit.lines) * fit.perLine
-  );
-  const finished = puzzles.filter((puzzle) => puzzle.result !== null).length;
+  const shown = puzzles.slice(first * perLine, (first + fit.lines) * perLine);
+  useResults(shown, onNeed);
+  if (fit.perLine <= 0 || fit.lines <= 0) return null;
+  const finished = puzzles.filter((puzzle) => puzzle.finished).length;
   return (
     <div className="collection-mat" style={{ padding: COLLECTION_PAD }}>
       <div className="collection-header" style={{ height: COLLECTION_HEADER }}>

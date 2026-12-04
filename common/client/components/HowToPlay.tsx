@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AppInfo } from '../../shared/apps.ts';
 import { useApp } from '../hooks/useApp.ts';
 import { useLook } from '../hooks/useLook.ts';
@@ -61,7 +61,7 @@ const RULES_PAGES: readonly RulesPage[] = [
     body: (look, app, note) => (
       <p>
         Tap three {look.nouns} to guess. A wrong guess costs nothing: the{' '}
-        {look.nouns} just shake. The same {look.noun} can be in more than one
+        {look.nouns} just shake. The same {look.noun} can be in more than one{' '}
         {app.match}.{note === '' ? '' : ` ${note}`} Your time runs until you
         find the sixth.
       </p>
@@ -90,6 +90,11 @@ export const HowToPlay = ({ onClose }: HowToPlayProps) => {
   const hasChoices = kit.looks.length > 1 || look.usesPalette;
   const pages = hasChoices ? RULES_PAGES : RULES_PAGES.slice(0, -1);
   const [index, setIndex] = useState(0);
+  // Turning a page replaces the button that was pressed, so the new page's heading takes focus.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (index > 0) headingRef.current?.focus();
+  }, [index]);
   if (index === 0) {
     return (
       <TutorialPlayer
@@ -97,7 +102,11 @@ export const HowToPlay = ({ onClose }: HowToPlayProps) => {
         onExit={onClose}
         doneLabel="Got it"
         onDone={onClose}
-        more={{ label: 'Written rules', onClick: () => setIndex(1) }}
+        more={{
+          label: 'Written rules',
+          short: 'Rules',
+          onClick: () => setIndex(1),
+        }}
       />
     );
   }
@@ -106,7 +115,11 @@ export const HowToPlay = ({ onClose }: HowToPlayProps) => {
   return (
     <div className="flex min-h-0 flex-col gap-2 text-sm leading-snug">
       <div className="flex min-h-0 flex-col gap-1.5" aria-live="polite">
-        <h3 className="text-base font-bold">
+        <h3
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-base font-bold outline-none"
+        >
           {page?.heading(app)}{' '}
           <span className="text-xs font-normal text-muted">
             ({index} of {pages.length})

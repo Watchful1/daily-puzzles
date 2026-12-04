@@ -4,6 +4,7 @@ import type {
   AdminResponse,
   ChallengeResponse,
   CollectionResponse,
+  CollectionResultsResponse,
   ErrorCode,
   ErrorResponse,
   GuessResponse,
@@ -224,15 +225,25 @@ export const isAdminResponse: Guard<AdminResponse> = (
   value
 ): value is AdminResponse => isRecord(value) && value['status'] === 'ok';
 
-const isFinishedResult = (value: unknown): boolean =>
-  isRecord(value) && isNumber(value['timeMs']) && hasFoundAndSplits(value);
-
 const isCollectionPuzzle = (value: unknown): boolean =>
   isRecord(value) &&
   typeof value['date'] === 'string' &&
   isNumber(value['number']) &&
   (value['postId'] === null || typeof value['postId'] === 'string') &&
-  (value['result'] === null || isFinishedResult(value['result']));
+  typeof value['finished'] === 'boolean';
+
+const isCollectionResult = (value: unknown): boolean =>
+  isRecord(value) &&
+  typeof value['date'] === 'string' &&
+  isNumber(value['timeMs']) &&
+  hasFoundAndSplits(value);
+
+export const isCollectionResultsResponse: Guard<CollectionResultsResponse> = (
+  value
+): value is CollectionResultsResponse =>
+  isRecord(value) &&
+  Array.isArray(value['results']) &&
+  value['results'].every(isCollectionResult);
 
 export const isCollectionResponse: Guard<CollectionResponse> = (
   value

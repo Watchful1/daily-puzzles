@@ -49,6 +49,13 @@ const configuredEndpoints = (devvitConfig: unknown): string[] => {
   return endpoints;
 };
 
+/** The endpoints that make sure today's post exists; no other one may. */
+const POST_CREATING = [
+  '/internal/menu/post-today',
+  '/internal/scheduler/daily-post',
+  '/internal/triggers/on-app-install',
+];
+
 const created: DailyPostResult = {
   status: 'created',
   postId: 't3_abc',
@@ -83,7 +90,11 @@ void test('every endpoint named in an app\x27s devvit.json is served by the inte
   assert.ok(devvitConfigs.length > 0);
   for (const [name, devvitConfig] of devvitConfigs) {
     const endpoints = configuredEndpoints(devvitConfig);
-    assert.equal(endpoints.length, 4, name);
+    assert.equal(endpoints.length, 5, name);
+    const creatingPosts = endpoints.filter((endpoint) =>
+      POST_CREATING.includes(endpoint)
+    );
+    assert.equal(creatingPosts.length, POST_CREATING.length, name);
     let calls = 0;
     const app = mount(() => {
       calls += 1;
@@ -94,9 +105,88 @@ void test('every endpoint named in an app\x27s devvit.json is served by the inte
       const response = await app.request(endpoint, { method: 'POST' });
       assert.equal(response.status, 200, `${name} ${endpoint}`);
     }
-    // Only the post-today menu item, the scheduler task and the install trigger create posts.
-    assert.equal(calls, endpoints.length - 1, name);
+    assert.equal(calls, POST_CREATING.length, name);
   }
+});
+
+/** Runs `run` with console.error and console.log captured, and gives back what each was sent. */
+const withConsole = async (run: () => Promise<void>) => {
+  const errors: string[] = [];
+  const logs: string[] = [];
+  const original = { error: console.error, log: console.log };
+  console.error = (...args: unknown[]) => void errors.push(args.join(' '));
+  console.log = (...args: unknown[]) => void logs.push(args.join(' '));
+  try {
+    await run();
+  } finally {
+    console.error = original.error;
+    console.log = original.log;
+  }
+  return { errors, logs };
+};
+
+const sweepDeps = (
+  accountExists: (userId: string) => Promise<boolean>
+): Deps => {
+  const store = createMemoryStore();
+  void store.hSet('tern:players', { t2_a: '1', t2_b: '1', t2_c: '1' });
+  return {
+    app: TERN,
+    store,
+    now: () => 0,
+    reddit: { ...quietApp, accountExists },
+  };
+};
+
+void test('the account sweep logs what it did', async () => {
+  const app = mount(() => Promise.resolve(created), {
+    deps: sweepDeps((userId) => Promise.resolve(userId !== 't2_a')),
+  });
+  const { errors, logs } = await withConsole(async () => {
+    const response = await app.request('/internal/scheduler/account-sweep', {
+      method: 'POST',
+    });
+    assert.equal(response.status, 200);
+  });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(logs, [
+    'Account sweep: asked Reddit about 3 accounts, 1 are gone, removed the data of 0, Reddit could not answer for 0',
+  ]);
+});
+
+void test('the account sweep logs an error when Reddit mostly cannot answer', async () => {
+  const app = mount(() => Promise.resolve(created), {
+    deps: sweepDeps((userId) =>
+      userId === 't2_a'
+        ? Promise.resolve(true)
+        : Promise.reject(new Error('rate limited'))
+    ),
+  });
+  const { errors, logs } = await withConsole(async () => {
+    const response = await app.request('/internal/scheduler/account-sweep', {
+      method: 'POST',
+    });
+    assert.equal(response.status, 200);
+  });
+  assert.deepEqual(logs, []);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0] ?? '', /could not answer for 2$/);
+});
+
+void test('the account sweep answers 500 when the store fails', async () => {
+  const deps = sweepDeps(() => Promise.resolve(true));
+  deps.store = {
+    ...deps.store,
+    hKeys: () => Promise.reject(new Error('redis is down')),
+  };
+  const app = mount(() => Promise.resolve(created), { deps });
+  const { errors } = await withConsole(async () => {
+    const response = await app.request('/internal/scheduler/account-sweep', {
+      method: 'POST',
+    });
+    assert.equal(response.status, 500);
+  });
+  assert.equal(errors.length, 1);
 });
 
 void test('a path that devvit.json does not name is not served', async () => {

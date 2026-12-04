@@ -162,17 +162,30 @@ export type Story = {
   totalMs: number;
 };
 
-/** The scene with its cards as the app deals them and only the checks the app's rules have. */
+/** How much longer each step runs than the time written for it in SCENES. */
+const PACE = 1.6;
+
+const paced = <S extends Step>(step: S): S => ({
+  ...step,
+  durationMs: Math.round(step.durationMs * PACE),
+});
+
+/**
+ * The scene as it plays: its cards as the app deals them, only the checks the app's rules have,
+ * and each step at the tutorial's pace.
+ */
 const sceneFor = (app: AppInfo, scene: Scene): Scene => {
-  if (scene.kind === 'closing') return scene;
+  if (scene.kind === 'closing') {
+    return { ...scene, steps: scene.steps.map(paced) };
+  }
   const shown = shownProperties(app);
   const [a, b, c] = scene.cards;
   return {
     ...scene,
     cards: [asDealt(app, a), asDealt(app, b), asDealt(app, c)],
-    steps: scene.steps.filter(
-      (step) => step.kind !== 'check' || shown.includes(step.property)
-    ),
+    steps: scene.steps
+      .filter((step) => step.kind !== 'check' || shown.includes(step.property))
+      .map(paced),
   };
 };
 

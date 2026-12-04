@@ -142,6 +142,9 @@ const tap = (current: GameState, card: CardId, atMs: number): StepResult => {
     ...current,
     flash: withoutFlash(current.flash, card),
     wrong: null,
+    // A notice is about the guess before; the next tap starts a new one.
+    notice: null,
+    noticeTern: null,
   };
   if (state.selected.includes(card)) {
     return unchanged({

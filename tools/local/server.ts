@@ -66,6 +66,7 @@ const appActions: AppActions = {
   getAvatarUrl: (username) => Promise.resolve(localAvatarUrl(username)),
   userExists: (username) =>
     Promise.resolve(!username.toLowerCase().startsWith('nobody')),
+  accountExists: () => Promise.resolve(true),
 };
 
 const userActionsFor = (player: Player | null, postId: string): UserActions => {

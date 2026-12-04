@@ -497,6 +497,38 @@ a:focus-visible {
   transition: width 0.08s linear;
 }
 
+/* The Next button once a scene has played and waits for it. */
+.tut-next-ready {
+  animation: tut-next-ready 1.2s ease-in-out infinite;
+}
+
+@keyframes tut-next-ready {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+/*
+ * Darkens the Next button from the left while a scene rests; it reaches the right edge as the
+ * next scene starts. The label stays readable on both parts.
+ */
+.tut-next-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgb(0 0 0 / 0.32);
+  transition: width 0.08s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tut-next-ready {
+    animation: none;
+  }
+}
+
 .tut-paused {
   position: absolute;
   top: 0.25rem;

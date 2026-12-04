@@ -3,12 +3,14 @@
 import type { ChallengeResponse } from '../../shared/api.ts';
 import {
   challengeCommentText,
+  formatTime,
   normalizeUsername,
 } from '../../shared/format.ts';
 import {
   challengesLeft,
   claimChallenge,
   confirmChallenge,
+  finishedTimeOf,
   readOutgoing,
   releaseChallenge,
   settleIfAlreadyFinished,
@@ -54,7 +56,8 @@ export const joinSubreddit = async (
  * Posts a top-level comment as the player calling out another user, and stores the challenge.
  * The text is built from current data and posted only if it equals the `preview` the player
  * confirmed (otherwise the failure's `detail` carries the new text). If the challenged user
- * has already finished the puzzle the outcome is settled, and the app replies, straight away.
+ * has already finished the puzzle, nothing is posted until the player has been told so and sent
+ * `confirmed`; then the outcome is settled, and the app replies, straight away.
  */
 export const sendChallenge = async (
   deps: Deps,
@@ -66,6 +69,8 @@ export const sendChallenge = async (
     username: string;
     message: MessageInput;
     preview: string;
+    /** The player knows the user has already finished and wants to post anyway. */
+    confirmed: boolean;
     postTopLevelComment: UserActions['postTopLevelComment'];
   }
 ): Promise<Result<ChallengeResponse>> => {
@@ -122,6 +127,18 @@ export const sendChallenge = async (
   }
   if (!exists) {
     return fail(400, 'unknown_user', `There is no Reddit user u/${friend}`);
+  }
+
+  if (!input.confirmed) {
+    const theirTimeMs = await finishedTimeOf(deps, puzzle, lower);
+    if (theirTimeMs !== null) {
+      return fail(
+        409,
+        'already_finished',
+        `u/${friend} already finished this puzzle in ${formatTime(theirTimeMs)}`,
+        String(theirTimeMs)
+      );
+    }
   }
 
   const text = challengeCommentText(deps.app, {

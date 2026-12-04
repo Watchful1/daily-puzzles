@@ -4,6 +4,7 @@ import type {
   ChallengeRequest,
   ChallengeResponse,
   CollectionResponse,
+  CollectionResultsResponse,
   ErrorCode,
   GuessRequest,
   GuessResponse,
@@ -23,6 +24,7 @@ import {
   isAdminResponse,
   isChallengeResponse,
   isCollectionResponse,
+  isCollectionResultsResponse,
   isErrorResponse,
   isGuessResponse,
   isInitResponse,
@@ -178,14 +180,16 @@ export const joinSubreddit = (): Promise<JoinResponse> =>
 
 /**
  * Posts the challenge comment if the server's text equals `preview` (see ChallengeRequest).
- * `message` is the player's raw note, as given to `challengeCommentText`.
+ * `message` is the player's raw note, as given to `challengeCommentText`. `confirmed` posts even
+ * though the user has already finished the puzzle.
  */
 export const sendChallenge = (
   username: string,
   message: string | null,
-  preview: string
+  preview: string,
+  confirmed: boolean
 ): Promise<ChallengeResponse> => {
-  const body: ChallengeRequest = { username, message, preview };
+  const body: ChallengeRequest = { username, message, preview, confirmed };
   return request('/api/challenge', isChallengeResponse, body);
 };
 
@@ -198,6 +202,15 @@ export const saveSoundChoice = (muted: boolean): Promise<SoundResponse> => {
 /** The puzzles the player has finished, newest first. */
 export const getCollection = (): Promise<CollectionResponse> =>
   request('/api/collection', isCollectionResponse);
+
+/** The player's results on the puzzles of these dates; the server answers for at most 60. */
+export const getCollectionResults = (
+  dates: readonly string[]
+): Promise<CollectionResultsResponse> =>
+  request(
+    `/api/collection/results?dates=${dates.join(',')}`,
+    isCollectionResultsResponse
+  );
 
 // The in-app admin tools. The server refuses them to anyone who is not an admin.
 

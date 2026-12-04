@@ -2,3 +2,8 @@ node_modules
 .DS_Store
 dist
 .env
+.env.*
+*.log
+.claude/settings.local.json
+# Working notes and design explorations, kept on disk only.
+docs/

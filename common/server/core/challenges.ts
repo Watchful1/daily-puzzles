@@ -318,6 +318,18 @@ export const settleIncoming = async (
  * For a challenge just posted: if the challenged user has already finished the puzzle, settles
  * it at once and replies. Never throws.
  */
+/** The time of the user with this lower-case name on the puzzle, or null if they have not finished. */
+export const finishedTimeOf = async (
+  deps: Deps,
+  puzzle: PuzzleRef,
+  lowerName: string
+): Promise<number | null> => {
+  const userId = await deps.store.hGet(nameIdsKey, lowerName);
+  if (userId === undefined) return null;
+  const score = await deps.store.zScore(leaderboardKey(puzzle.date), userId);
+  return score === undefined ? null : scoreTimeMs(score);
+};
+
 export const settleIfAlreadyFinished = async (
   deps: Deps,
   puzzle: PuzzleRef,

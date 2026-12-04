@@ -128,6 +128,8 @@ export const GameRoot = ({
         unrankedTime={kept === null ? null : formatTime(kept.timeMs)}
         onLogin={promptLogin}
         isCurrent={puzzle.isCurrent}
+        returning={(init.stats?.played ?? 0) > 0}
+        streak={init.stats?.currentStreak ?? 0}
         challengedBy={init.challengedBy}
         starting={starting}
         error={startError}

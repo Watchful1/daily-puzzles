@@ -110,7 +110,7 @@ export type Attempt =
        * response. Null while the puzzle has fewer than MIN_PLAYERS_FOR_STATS finishers.
        */
       percentile: number | null;
-      /** True if this completion set the player's best time (the first completion ever does). */
+      /** True if this completion beat the player's earlier best time (a first completion does not). */
       newBest: boolean;
       /** True once the player has commented their time on this post. */
       shared: boolean;
@@ -213,7 +213,7 @@ export type Completion = {
   totalPlayers: number;
   /** See Attempt (completed): the percentage of other finishers beaten, or null. */
   percentile: number | null;
-  /** True if this completion set the player's best time (the first completion ever does). */
+  /** True if this completion beat the player's earlier best time (a first completion does not). */
   newBest: boolean;
   stats: PlayerStats;
 };
@@ -232,16 +232,6 @@ export type GuessResponse = {
 /** GET /api/leaderboard */
 export type LeaderboardResponse = Leaderboard;
 
-/** A player's result on a puzzle they finished, as stored: it never changes afterwards. */
-export type FinishedResult = {
-  /** The player's ranked time. */
-  timeMs: number;
-  /** The six terns, in the order the player found them. */
-  found: TernIds[];
-  /** Split time of each tern in `found`, or null if unknown. The last equals `timeMs`. */
-  foundAtMs: (number | null)[];
-};
-
 /** One puzzle in a player's collection, finished or not. */
 export type CollectionPuzzle = {
   /** The puzzle's date, as YYYY-MM-DD; the board is generated from it. */
@@ -250,19 +240,40 @@ export type CollectionPuzzle = {
   number: number;
   /** The Reddit post the puzzle is played in, or null when it has none to open. */
   postId: string | null;
-  /** The player's result, or null when they have not finished the puzzle. */
-  result: FinishedResult | null;
+  /** True if the player has finished the puzzle; its result is asked for separately. */
+  finished: boolean;
 };
 
 /**
  * GET /api/collection
- * Every puzzle that has been posted, oldest first, each with the player's result if they have
- * finished it; when there are more than 60, the 60 newest. Empty for a logged-out visitor. It is
- * the same for every post, but like the other endpoints it is only answered for a post that has
- * a puzzle.
+ * Every puzzle that has been posted, oldest first, each saying whether the player has finished
+ * it. Empty for a logged-out visitor. It is the same for every post, but like the other
+ * endpoints it is only answered for a post that has a puzzle.
  */
 export type CollectionResponse = {
   puzzles: CollectionPuzzle[];
+};
+
+/** A player's result on a puzzle they finished, as stored: it never changes afterwards. */
+export type CollectionResult = {
+  /** The puzzle's date, as in CollectionPuzzle. */
+  date: string;
+  /** The player's ranked time. */
+  timeMs: number;
+  /** The six terns, in the order the player found them. */
+  found: TernIds[];
+  /** Split time of each tern in `found`, or null if unknown. The last equals `timeMs`. */
+  foundAtMs: (number | null)[];
+};
+
+/**
+ * GET /api/collection/results?dates=2026-11-30,2026-12-01
+ * The player's results on the puzzles of the given dates (at most 60 in one request; the rest
+ * are ignored), for the ones they have finished. A date that is not a puzzle the player finished
+ * has no entry. Empty for a logged-out visitor.
+ */
+export type CollectionResultsResponse = {
+  results: CollectionResult[];
 };
 
 /**
@@ -302,11 +313,15 @@ export type JoinResponse = {
  * Failures: 400 `bad_request` (malformed name, or the player's own name), 400 `unknown_user`,
  * 401 `unauthorized`, 409 `not_started` (puzzle not finished), 409 `challenge_limit`,
  * 409 `already_challenged`, 409 `share_unavailable` (Reddit refused the comment).
+ * When the challenged user has already finished the puzzle, nothing is posted unless
+ * `confirmed` is true: 409 `already_finished`, with their time in milliseconds in `detail`.
  */
 export type ChallengeRequest = {
   username: string;
   message: string | null;
   preview: string;
+  /** True once the player has been told the user already finished and wants to post anyway. */
+  confirmed?: boolean;
 };
 
 export type ChallengeResponse = {
@@ -364,6 +379,8 @@ export const ERROR_CODES = [
   'challenge_limit',
   /** The player has already challenged that user on this puzzle. */
   'already_challenged',
+  /** The challenged user has already finished the puzzle; `detail` has their time in ms. */
+  'already_finished',
   'internal',
 ] as const;
 
@@ -374,6 +391,9 @@ export type ErrorResponse = {
   status: 'error';
   code: ErrorCode;
   message: string;
-  /** Extra data for some codes: for `share_changed`, the text the server would post now. */
+  /**
+   * Extra data for some codes: for `share_changed`, the text the server would post now; for
+   * `already_finished`, the challenged user's time in milliseconds.
+   */
   detail?: string;
 };

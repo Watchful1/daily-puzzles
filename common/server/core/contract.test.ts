@@ -13,7 +13,8 @@ import type {
   Completion,
   ErrorResponse,
   CollectionPuzzle,
-  FinishedResult,
+  CollectionResult,
+  CollectionResultsResponse,
   GuessResponse,
   Histogram,
   IncomingChallenge,
@@ -186,19 +187,23 @@ const leaderboard = objectWith<Leaderboard>({
   totalPlayers: isInteger,
   standing,
 });
-const finishedResult = objectWith<FinishedResult>({
-  timeMs: isNumber,
-  found: terns,
-  foundAtMs: splits,
-});
 const collectionPuzzle = objectWith<CollectionPuzzle>({
   date: isString,
   number: isInteger,
   postId: nullable(isString),
-  result: nullable(finishedResult),
+  finished: isBoolean,
 });
 const collectionResponse = objectWith<CollectionResponse>({
   puzzles: arrayOf(collectionPuzzle),
+});
+const collectionResult = objectWith<CollectionResult>({
+  date: isString,
+  timeMs: isNumber,
+  found: terns,
+  foundAtMs: splits,
+});
+const collectionResultsResponse = objectWith<CollectionResultsResponse>({
+  results: arrayOf(collectionResult),
 });
 const shareResponse = objectWith<ShareResponse>({ status: literal('ok') });
 const joinResponse = objectWith<JoinResponse>({ status: literal('ok') });
@@ -292,7 +297,7 @@ void test('real /api responses match src/shared/api.ts', async () => {
     [1000, 2000, 3000, 4000, 5000, 30_000]
   );
   assert.equal(finish.json['completed']['timeMs'], 30_000);
-  assert.equal(finish.json['completed']['newBest'], true);
+  assert.equal(finish.json['completed']['newBest'], false);
 
   // Four more finishers, so the field is big enough for the standing to be shown.
   for (const name of finishers) {
@@ -329,6 +334,18 @@ void test('real /api responses match src/shared/api.ts', async () => {
   assert.ok(isRecord(collection.json));
   assert.ok(Array.isArray(collection.json['puzzles']));
   assert.equal(collection.json['puzzles'].length, 1);
+  const results = await send('GET', `/collection/results?dates=${DATE}`, {
+    user: 'alice',
+  });
+  assert.equal(results.status, 200);
+  conforms('collection results', collectionResultsResponse, results.json);
+  assert.ok(isRecord(results.json) && Array.isArray(results.json['results']));
+  assert.equal(results.json['results'].length, 1);
+  conforms(
+    'collection results (logged out)',
+    collectionResultsResponse,
+    (await send('GET', `/collection/results?dates=${DATE}`)).json
+  );
   conforms(
     'collection (nothing finished)',
     collectionResponse,

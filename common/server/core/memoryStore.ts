@@ -80,6 +80,7 @@ export const createMemoryStore = (): MemoryStore => {
     hGet: (key, field) => Promise.resolve(hashes.get(key)?.get(field)),
     hGetAll: (key) =>
       Promise.resolve(Object.fromEntries(hashes.get(key) ?? new Map())),
+    hKeys: (key) => Promise.resolve([...(hashes.get(key)?.keys() ?? [])]),
     hSet: (key, fields) => {
       hSet(key, fields);
       return Promise.resolve();

@@ -69,7 +69,7 @@ void test('a full game: init, start, batched guesses, leaderboard, share', async
       rank: 1,
       totalPlayers: 1,
       percentile: null,
-      newBest: true,
+      newBest: false,
       stats: { currentStreak: 1, bestStreak: 1, bestTimeMs: 42_000, played: 1 },
     },
   });
@@ -233,7 +233,12 @@ void test('the collection lists the puzzles, with the result of one the player h
   const { clock, send } = await setupApi();
   const empty = await send('GET', '/collection', { user: 'alice' });
   assert.equal(empty.status, 200);
-  const unfinished = { date: DATE, number: 1, postId: 't3_test', result: null };
+  const unfinished = {
+    date: DATE,
+    number: 1,
+    postId: 't3_test',
+    finished: false,
+  };
   assert.deepEqual(empty.json, { puzzles: [unfinished] });
 
   await send('POST', '/start', { user: 'alice', body: {} });
@@ -249,19 +254,30 @@ void test('the collection lists the puzzles, with the result of one the player h
   const collection = await send('GET', '/collection', { user: 'alice' });
   assert.equal(collection.status, 200);
   assert.deepEqual(collection.json, {
-    puzzles: [
+    puzzles: [{ ...unfinished, finished: true }],
+  });
+  // The result is asked for by date; other dates and junk have none.
+  const path = `/collection/results?dates=${DATE},2020-01-01,junk`;
+  const results = await send('GET', path, { user: 'alice' });
+  assert.equal(results.status, 200);
+  assert.deepEqual(results.json, {
+    results: [
       {
         date: DATE,
-        number: 1,
-        postId: 't3_test',
-        result: {
-          timeMs: 42_000,
-          found: terns,
-          foundAtMs: [5000, 9000, 20_000, 30_000, 35_000, 42_000],
-        },
+        timeMs: 42_000,
+        found: terns,
+        foundAtMs: [5000, 9000, 20_000, 30_000, 35_000, 42_000],
       },
     ],
   });
+  assert.deepEqual((await send('GET', path, { user: 'bob' })).json, {
+    results: [],
+  });
+  assert.deepEqual((await send('GET', path)).json, { results: [] });
+  assert.deepEqual(
+    (await send('GET', '/collection/results', { user: 'alice' })).json,
+    { results: [] }
+  );
 
   // Another player has no result on it, and a logged-out visitor has no collection.
   assert.deepEqual((await send('GET', '/collection', { user: 'bob' })).json, {

@@ -15,7 +15,6 @@ The game also has streaks, an animated tutorial, sharing a result as a comment a
 | `common/client`  | The React client: pure logic in `logic/`, hooks that talk to the server in `hooks/`, and the screens in `components/`. `kit.ts` is where the app plugs in its own drawing.                                              |
 | `apps/patchwork` | The Devvit app: its `devvit.json`, its entry points, and the components that draw the patches, the table and the quilt.                                                                                                 |
 | `tools/local`    | A local development server that runs the real game logic without Reddit.                                                                                                                                                |
-| `docs`           | `design.md` has the rules and decisions, `todo.md` what is left, and `sketches/` the look explorations.                                                                                                                 |
 
 [AGENTS.md](AGENTS.md) describes the layout in more detail.
 

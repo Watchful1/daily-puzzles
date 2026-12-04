@@ -117,7 +117,7 @@ void test('share_changed without a detail is shown as a plain error', () => {
 
 void test('every challenge error code has a clear message', () => {
   const message = (code: ErrorCode | null) => {
-    const failure = challengeFailure(input(code), 'pete');
+    const failure = challengeFailure(input(code), 'pete', 30_000);
     assert.equal(failure.kind, 'message', String(code));
     return failure.kind === 'message' ? failure.message : '';
   };
@@ -140,10 +140,38 @@ void test('every challenge error code has a clear message', () => {
 });
 
 void test('a challenge share_changed updates the preview', () => {
-  assert.deepEqual(challengeFailure(input('share_changed', 'new'), 'pete'), {
-    kind: 'changed',
-    text: 'new',
+  assert.deepEqual(
+    challengeFailure(input('share_changed', 'new'), 'pete', 30_000),
+    {
+      kind: 'changed',
+      text: 'new',
+    }
+  );
+});
+
+void test('a challenge to someone who already finished asks before posting', () => {
+  const warning = (detail: string | null) =>
+    challengeFailure(input('already_finished', detail), 'pete', 30_000);
+  assert.deepEqual(warning('20000'), {
+    kind: 'finished',
+    message:
+      'u/pete already finished in 0:20.0, and beat your time. The result will be posted as a reply straight away.',
   });
+  assert.match(JSON.stringify(warning('40000')), /0:40.0, slower than you/);
+  assert.match(JSON.stringify(warning('30000')), /the same as you/);
+  assert.match(
+    JSON.stringify(warning(null)),
+    /has already finished this puzzle/
+  );
+
+  const asked = postFlowReduce(
+    postFlowReduce(postFlowStart, { type: 'submit' }),
+    { type: 'finished', message: 'warning' }
+  );
+  assert.equal(asked.phase, 'editing');
+  assert.equal(postButtonLabel(asked, 'Post'), 'Post anyway');
+  // Changing the name or the message starts again.
+  assert.deepEqual(postFlowReduce(asked, { type: 'edit' }), postFlowStart);
 });
 
 // The message field mirrors the builders

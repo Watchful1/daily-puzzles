@@ -5,7 +5,7 @@ import type { TernIds } from '../../shared/api.ts';
 import { findTerns } from '../../shared/cards.ts';
 import { boardFor } from './boards.ts';
 import {
-  COLLECTION_LIMIT,
+  DONE_INDEX_MAX,
   MAX_TRANSACTION_ATTEMPTS,
   SAMPLE_HISTORY_COUNT,
 } from './constants.ts';
@@ -211,10 +211,7 @@ export const clearSampleHistory = async (
   userId: string
 ): Promise<number> => {
   const { store } = deps;
-  const entries = await store.zLowest(
-    doneKey(userId),
-    COLLECTION_LIMIT + SAMPLE_HISTORY_COUNT
-  );
+  const entries = await store.zLowest(doneKey(userId), DONE_INDEX_MAX);
   const samples = entries.filter((entry) => entry.score >= 0);
   if (samples.length === 0) return 0;
   await store.del(samples.map((entry) => attemptKey(entry.member, userId)));

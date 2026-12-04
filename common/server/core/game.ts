@@ -39,6 +39,7 @@ import {
   mutedKey,
   leaderboardKey,
   nameIdsKey,
+  playersKey,
   namesKey,
   statsKey,
 } from './keys.ts';
@@ -277,6 +278,7 @@ export const startAttempt = async (
     'startedAt',
     String(serverNow)
   );
+  await deps.store.hSetIfAbsent(playersKey, player.id, '1');
   const stored = await readAttempt(deps, puzzle, player.id);
   return {
     board,
@@ -591,7 +593,8 @@ export const submitGuess = async (
         puzzle.number === latest,
         timeMs
       );
-      const newBest = before.bestTimeMs === null || timeMs < before.bestTimeMs;
+      // A first completion has nothing to beat, so it is not called a new best.
+      const newBest = before.bestTimeMs !== null && timeMs < before.bestTimeMs;
       ops.push(
         {
           kind: 'hSet',

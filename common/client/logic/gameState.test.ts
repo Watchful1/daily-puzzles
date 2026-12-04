@@ -69,6 +69,22 @@ void test('the same tern in any tap order is already found, with no guess', () =
   assert.deepEqual(effects, []);
 });
 
+void test('the already-found notice goes at the next tap, so the next find is announced', () => {
+  const start = initialGameState(FIXTURE_BOARD, [first]);
+  const noticed = run(start, taps(first)).state;
+  assert.equal(noticed.notice, 'already_found');
+  const next = FIXTURE_TERNS[1];
+  assert.ok(next);
+  const [tapOne] = next;
+  const tapped = run(noticed, taps([tapOne])).state;
+  assert.equal(tapped.notice, null);
+  assert.equal(tapped.noticeTern, null);
+  const { state } = run(noticed, taps(next));
+  assert.equal(state.notice, null);
+  assert.deepEqual(state.flash, next);
+  assert.equal(state.found.length, 2);
+});
+
 void test('a wrong guess shakes and locks every tap until shakeDone', () => {
   const wrong = findNonTern(FIXTURE_BOARD);
   const shaken = run(initialGameState(FIXTURE_BOARD), taps(wrong));

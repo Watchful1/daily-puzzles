@@ -249,10 +249,10 @@ void test('flair is not set while the attempt is unfinished', async () => {
   assert.deepEqual(env.app.flairs, []);
 });
 
-void test('newBest: the first completion counts, later ones only when faster', async () => {
+void test('newBest: only a completion faster than an earlier best counts', async () => {
   const env = await setupEnv(5);
   const first = await finishPuzzle(env, alice, puzzleFor(5), 60_000);
-  assert.equal(first.newBest, true);
+  assert.equal(first.newBest, false);
   const slower = await finishPuzzle(env, alice, puzzleFor(4), 70_000);
   assert.equal(slower.newBest, false);
   const equal = await finishPuzzle(env, alice, puzzleFor(3), 60_000);
@@ -275,11 +275,11 @@ void test('newBest is stored with the attempt and stays the same on a revisit', 
     assert.ok(init.attempt.status === 'completed');
     flags.push(init.attempt.newBest);
   }
-  // Puzzle 5 was the first ever (a best at the time), 4 beat it, 3 did not.
-  assert.deepEqual(flags, [true, true, false]);
+  // Puzzle 5 was the first ever (nothing to beat), 4 beat it, 3 did not.
+  assert.deepEqual(flags, [false, true, false]);
   assert.equal(
     await env.store.hGet(attemptKey(puzzleFor(5).date, alice.id), 'newBest'),
-    '1'
+    '0'
   );
   // An attempt stored before the flag existed reads as false.
   await env.store.hDel(attemptKey(puzzleFor(5).date, alice.id), ['newBest']);

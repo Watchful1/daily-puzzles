@@ -8,6 +8,7 @@ import type { CardRow } from '../logic/resultCard.ts';
 import {
   fitRows,
   rankLine,
+  SQUARES_KEY,
   squaresRow,
   statsLine,
 } from '../logic/resultCard.ts';
@@ -37,7 +38,10 @@ type ResultCardProps = {
 /**
  * The one result card: the time, a "New best!" badge, the rank, the six split squares, the
  * streak, how the player did against the challenges they got and sent, and when the next Tern
- * comes. It never scrolls: the optional rows, in priority order, appear only while they fit.
+ * comes, and a key to the squares' colours where there is room to spare. It never scrolls: the
+ * optional rows, in priority order, appear only while they fit.
+ * Where even the time and the rank do not fit one above the other, they share one line: the
+ * time smaller, the rank without its percentile, and no badge.
  */
 export const ResultCard = ({
   result,
@@ -68,13 +72,20 @@ export const ResultCard = ({
   const candidates: (CardRow & { present: boolean })[] = [
     { id: 'unranked', height: 52, present: !result.ranked },
     { id: 'squares', height: 20, present: squares !== null },
+    { id: 'stats', height: 18, present: stats !== null },
     { id: 'next', height: 18, present: nextText !== null },
     { id: 'incoming', height: 32, present: incomingText !== null },
     { id: 'figure', height: FIGURE_HEIGHT, present: figure !== null },
-    { id: 'stats', height: 18, present: stats !== null },
     { id: 'outgoing', height: 32, present: outgoingText !== null },
+    { id: 'key', height: 16, present: squares !== null },
   ];
   const coreHeight = timeHeight + (rank === null ? 0 : GAP + RANK_HEIGHT);
+  // The section's padding is 4 px above and below.
+  const oneLine =
+    rank !== null && area.height > 0 && area.height < coreHeight + 8;
+  const shortRank = result.ranked
+    ? rankLine(result.rank, result.totalPlayers, null)
+    : null;
   const shown = fitRows(
     area.height - coreHeight,
     candidates.filter((row) => row.present),
@@ -91,24 +102,30 @@ export const ResultCard = ({
     >
       <div
         className="flex items-center justify-center gap-2"
-        style={{ height: timeHeight }}
+        style={{ height: oneLine ? undefined : timeHeight }}
       >
         <p
           style={{ lineHeight: 1 }}
-          className={`font-extrabold tabular-nums text-accent dark:text-ink ${big ? 'text-5xl' : 'text-4xl'}`}
+          className={`font-extrabold tabular-nums text-accent dark:text-ink ${oneLine ? 'text-3xl' : big ? 'text-5xl' : 'text-4xl'}`}
         >
           <span className="sr-only">
             {result.ranked ? 'Your time ' : 'Your time, not ranked '}
           </span>
           {formatTime(result.timeMs)}
         </p>
-        {result.newBest && (
+        {result.newBest && !oneLine && (
           <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-accent-ink">
             New best!
           </span>
         )}
+        {oneLine && shortRank !== null && (
+          <p className="truncate text-sm font-bold">
+            <span className="sr-only">Rank </span>
+            {shortRank}
+          </p>
+        )}
       </div>
-      {rank !== null && (
+      {rank !== null && !oneLine && (
         <p
           className="max-w-full truncate text-sm leading-5 font-bold"
           style={{ height: RANK_HEIGHT }}
@@ -131,6 +148,15 @@ export const ResultCard = ({
           style={{ height: 20 }}
         >
           {squares.text}
+        </p>
+      )}
+      {shown.has('squares') && shown.has('key') && (
+        <p
+          aria-hidden="true"
+          className="max-w-full truncate text-[11px] leading-4 text-muted"
+          style={{ height: 16 }}
+        >
+          {SQUARES_KEY}
         </p>
       )}
       {shown.has('incoming') && incomingText !== null && (

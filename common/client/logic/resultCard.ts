@@ -1,6 +1,11 @@
 // The text and row choices of the results card: pure, so they can be tested without a browser.
 import type { AppInfo } from '../../shared/apps.ts';
-import { ternSquares } from '../../shared/format.ts';
+import {
+  GREEN_TERN_MS,
+  ORANGE_TERN_MS,
+  ternSquares,
+  YELLOW_TERN_MS,
+} from '../../shared/format.ts';
 import type { PlayerStats } from '../../shared/api.ts';
 
 /** Shown in place of the countdown once the next puzzle is out. */
@@ -49,6 +54,9 @@ export const squaresRow = (
     label: `How fast each ${app.match} was found: ${words.join(', ')}. Green is under 10 seconds.`,
   };
 };
+
+/** What the squares' colours mean, for under them: "🟩 under 10s · 🟨 20s · 🟧 40s · 🟥 over". */
+export const SQUARES_KEY = `🟩 under ${GREEN_TERN_MS / 1000}s · 🟨 ${YELLOW_TERN_MS / 1000}s · 🟧 ${ORANGE_TERN_MS / 1000}s · 🟥 over`;
 
 /** "Streak 3 · 12 played", or null when there are no stats (logged out). */
 export const statsLine = (stats: PlayerStats | null): string | null =>

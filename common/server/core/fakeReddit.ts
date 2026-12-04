@@ -8,6 +8,10 @@ export type FakeApp = {
   replies: { parentCommentId: string; text: string }[];
   /** Names (lower case) for which `userExists` answers false. Everything else exists. */
   missingUsers: Set<string>;
+  /** User ids for which `accountExists` answers false. Every other account exists. */
+  deletedAccounts: Set<string>;
+  /** User ids for which `accountExists` throws. */
+  unknownAccounts: Set<string>;
   /** Snoovatar URLs by lower-case username. Names not listed have no avatar (null). */
   avatars: Map<string, string>;
   /** Set to make the matching action throw. */
@@ -24,6 +28,8 @@ export const createFakeApp = (): FakeApp => {
     flairs: [],
     replies: [],
     missingUsers: new Set(),
+    deletedAccounts: new Set(),
+    unknownAccounts: new Set(),
     avatars: new Map(),
     failing: { flair: false, reply: false, userExists: false, avatar: false },
     actions: {
@@ -53,6 +59,12 @@ export const createFakeApp = (): FakeApp => {
         }
         return Promise.resolve(!fake.missingUsers.has(username.toLowerCase()));
       },
+      accountExists: (userId) => {
+        if (fake.unknownAccounts.has(userId)) {
+          return Promise.reject(new Error('lookup failed'));
+        }
+        return Promise.resolve(!fake.deletedAccounts.has(userId));
+      },
     },
   };
   return fake;
@@ -64,6 +76,7 @@ export const quietApp: AppActions = {
   replyAsApp: () => Promise.resolve(),
   getAvatarUrl: () => Promise.resolve(null),
   userExists: () => Promise.resolve(true),
+  accountExists: () => Promise.resolve(true),
 };
 
 export type FakeUser = {

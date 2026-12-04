@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { FIXTURE_BOARD, FIXTURE_TERNS } from '../testSupport/fixtures.ts';
 import {
   isChallengeResponse,
+  isCollectionResponse,
+  isCollectionResultsResponse,
   isGuessResponse,
   isHistogram,
   isInitResponse,
@@ -257,6 +259,59 @@ void test('join and challenge responses', () => {
   assert.equal(isChallengeResponse({ ...challenge, challenges: [{}] }), false);
   assert.equal(isChallengeResponse({ ...challenge, status: 'error' }), false);
   assert.equal(isChallengeResponse({ status: 'ok' }), false);
+});
+
+void test('a collection is a list of puzzles that each say whether they are finished', () => {
+  const puzzle = {
+    date: '2026-11-20',
+    number: 3,
+    postId: 't3_abc',
+    finished: true,
+  };
+  assert.equal(isCollectionResponse({ puzzles: [] }), true);
+  assert.equal(
+    isCollectionResponse({ puzzles: [puzzle, { ...puzzle, postId: null }] }),
+    true
+  );
+  assert.equal(isCollectionResponse({}), false);
+  assert.equal(isCollectionResponse({ puzzles: [{}] }), false);
+  for (const wrong of [
+    { finished: 'yes' },
+    { finished: undefined },
+    { postId: 7 },
+    { number: '3' },
+    { date: 20261120 },
+  ]) {
+    assert.equal(
+      isCollectionResponse({ puzzles: [{ ...puzzle, ...wrong }] }),
+      false,
+      JSON.stringify(wrong)
+    );
+  }
+});
+
+void test('collection results each need a date, a time and the matches with their splits', () => {
+  const result = {
+    date: '2026-11-20',
+    timeMs: 6000,
+    found,
+    foundAtMs: [1, 2, 3, 4, 5, null],
+  };
+  assert.equal(isCollectionResultsResponse({ results: [] }), true);
+  assert.equal(isCollectionResultsResponse({ results: [result] }), true);
+  assert.equal(isCollectionResultsResponse({ puzzles: [result] }), false);
+  for (const wrong of [
+    { date: undefined },
+    { timeMs: '6000' },
+    { found: 'none' },
+    { foundAtMs: undefined },
+  ]) {
+    assert.equal(
+      isCollectionResultsResponse({ results: [{ ...result, ...wrong }] }),
+      false,
+      JSON.stringify(wrong)
+    );
+  }
 });
 
 void test('avatarUrl is a string or null on every place that carries it, and required', () => {
