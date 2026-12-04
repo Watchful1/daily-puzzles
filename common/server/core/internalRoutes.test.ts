@@ -150,7 +150,7 @@ void test('the account sweep logs what it did', async () => {
   });
   assert.deepEqual(errors, []);
   assert.deepEqual(logs, [
-    'Account sweep: asked Reddit about 3 accounts, 1 are gone, removed the data of 0, Reddit could not answer for 0',
+    '[account_sweep] checked=3 gone=1 unknown=0 removed=0',
   ]);
 });
 
@@ -170,7 +170,10 @@ void test('the account sweep logs an error when Reddit mostly cannot answer', as
   });
   assert.deepEqual(logs, []);
   assert.equal(errors.length, 1);
-  assert.match(errors[0] ?? '', /could not answer for 2$/);
+  assert.equal(
+    errors[0],
+    '[account_sweep] checked=3 gone=0 unknown=2 removed=0'
+  );
 });
 
 void test('the account sweep answers 500 when the store fails', async () => {

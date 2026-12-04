@@ -132,6 +132,7 @@ const request = async <T>(
       );
     }
     if (!guard(payload)) {
+      reportClientError('response', `Unexpected response from ${path}`);
       throw new ApiError(
         'The server sent an unexpected response.',
         response.status,
@@ -142,6 +143,41 @@ const request = async <T>(
   } finally {
     clearTimeout(timer);
   }
+};
+
+/** How many problems one page load reports, so a loop of errors cannot flood the server. */
+const MAX_ERROR_REPORTS = 3;
+let errorReports = 0;
+
+/**
+ * Tells the server about a problem in the browser, so that it reaches the app's logs: `where`
+ * is the kind of problem, `problem` what was thrown or a description. It never throws and never
+ * waits for the answer.
+ */
+export const reportClientError = (where: string, problem: unknown): void => {
+  if (errorReports >= MAX_ERROR_REPORTS) return;
+  errorReports += 1;
+  const isError = problem instanceof Error;
+  const body = {
+    where,
+    message: isError ? `${problem.name}: ${problem.message}` : String(problem),
+    stack: isError ? problem.stack : undefined,
+  };
+  void fetch('/api/client-error', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).catch(() => undefined);
+};
+
+/** Reports errors nothing else catches, from now on. Called once when the app starts. */
+export const watchForErrors = (): void => {
+  window.addEventListener('error', (event) => {
+    reportClientError('window', event.error ?? event.message);
+  });
+  window.addEventListener('unhandledrejection', (event) => {
+    reportClientError('promise', event.reason);
+  });
 };
 
 export const getInit = (): Promise<InitResponse> =>

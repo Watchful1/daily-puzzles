@@ -20,6 +20,7 @@ import type { StoredChallenge } from './challenges.ts';
 import { readAttempt } from './game.ts';
 import type { MessageInput } from './game.ts';
 import { joinedKey, mutedKey } from './keys.ts';
+import { logError } from './log.ts';
 import type { UserActions } from './redditActions.ts';
 import { MAX_CHALLENGES_PER_PUZZLE } from '../../shared/constants.ts';
 import { fail, succeed } from './types.ts';
@@ -41,7 +42,7 @@ export const joinSubreddit = async (
   try {
     await input.subscribe();
   } catch (error) {
-    console.error(`Could not subscribe ${player.id}: ${error}`);
+    logError('join', error, { user: player.id });
     return fail(
       503,
       'retry',
@@ -118,7 +119,11 @@ export const sendChallenge = async (
   try {
     exists = await deps.reddit.userExists(friend);
   } catch (error) {
-    console.error(`Could not look up u/${friend}: ${error}`);
+    logError('challenge', error, {
+      user: player.id,
+      to: friend,
+      what: 'lookup',
+    });
     return fail(
       503,
       'retry',
@@ -191,7 +196,12 @@ export const sendChallenge = async (
     });
   } catch (error) {
     await releaseChallenge(deps, puzzle, record);
-    console.error(`Could not post the challenge to ${input.postId}: ${error}`);
+    logError('challenge', error, {
+      user: player.id,
+      to: friend,
+      post: input.postId,
+      what: 'comment',
+    });
     return fail(
       409,
       'share_unavailable',

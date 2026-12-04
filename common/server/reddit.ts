@@ -4,6 +4,7 @@ import { isT1, isT2, isT3 } from '@devvit/web/shared';
 import type { AppInfo } from '../shared/apps.ts';
 import type { PostCreator } from './core/puzzles.ts';
 import type { AppActions, UserActions } from './core/redditActions.ts';
+import { logError } from './core/log.ts';
 import type { Player } from './core/types.ts';
 import { playedFlairText } from '../shared/format.ts';
 
@@ -40,14 +41,14 @@ export const redditPostCreator: PostCreator = {
         text: PINNED_COMMENT_TEXT,
       });
     } catch (error) {
-      console.error(`Could not add pinned comment to ${postId}: ${error}`);
+      logError('pinned_comment', error, { post: postId, what: 'add' });
       return undefined;
     }
     // Replies to the comment still work if pinning fails, so the id is kept either way.
     try {
       await comment.distinguish(true);
     } catch (error) {
-      console.error(`Could not pin comment ${comment.id}: ${error}`);
+      logError('pinned_comment', error, { post: postId, what: 'pin' });
     }
     return comment.id;
   },

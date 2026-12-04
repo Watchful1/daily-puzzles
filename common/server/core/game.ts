@@ -43,6 +43,7 @@ import {
   namesKey,
   statsKey,
 } from './keys.ts';
+import { logError } from './log.ts';
 import {
   MAX_GUESS_BATCH,
   parseNumber,
@@ -833,9 +834,11 @@ export const shareTime = async (
   } catch (error) {
     // Release the claim so the player can try again.
     await deps.store.hDel(key, ['shared']);
-    console.error(
-      `Could not post the shared time to ${parentCommentId}: ${error}`
-    );
+    logError('share', error, {
+      user: player.id,
+      puzzle: puzzle.number,
+      parent: parentCommentId,
+    });
     return fail(
       409,
       'share_unavailable',

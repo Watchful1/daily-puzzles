@@ -33,6 +33,8 @@ import type { UserActions } from './redditActions.ts';
 import { joinSubreddit, saveSoundChoice, sendChallenge } from './social.ts';
 import { isRecord } from '../../shared/guards.ts';
 import { fail, isAdmin } from './types.ts';
+import { logError, logEvent } from './log.ts';
+import type { LogFields } from './log.ts';
 import type { Deps, Failure, Player, PuzzleRef } from './types.ts';
 
 /** Everything a request needs from its environment. */
@@ -64,15 +66,34 @@ const errorBody = (
 const isFailure = (value: PostRequest | Failure): value is Failure =>
   'ok' in value;
 
-const failed = (c: Context, failure: Failure) =>
-  c.json<ErrorResponse>(
+/** Who and what each request is about, once known, for its log lines. */
+const subjects = new WeakMap<Context, LogFields>();
+
+/** The fields every log line of a request starts with. */
+const about = (c: Context): LogFields => ({
+  path: c.req.path,
+  ...subjects.get(c),
+});
+
+/** Logs a refused request (`api_fail`) and answers with its error. */
+const failed = (c: Context, failure: Failure) => {
+  const fields = {
+    ...about(c),
+    status: failure.status,
+    code: failure.code,
+    message: failure.message,
+  };
+  if (failure.status >= 500) logError('api_fail', undefined, fields);
+  else logEvent('api_fail', fields);
+  return c.json<ErrorResponse>(
     errorBody(failure.code, failure.message, failure.detail),
     failure.status
   );
+};
 
-/** Logs an exception and turns it into a 500 response. */
+/** Logs an exception (`api_error`) and turns it into a 500 response. */
 const serverError = (c: Context, what: string, error: unknown) => {
-  console.error(`${what}: ${error}`);
+  logError('api_error', error, { ...about(c), what });
   return c.json<ErrorResponse>(
     errorBody('internal', `${what} failed`, undefined),
     500
@@ -87,6 +108,7 @@ export const createApi = (
 
   /** Works out which post, puzzle and player a request is for. */
   const readRequest = async (
+    c: Context,
     scope: RequestScope
   ): Promise<PostRequest | Failure> => {
     const { postId, postData, deps } = scope;
@@ -97,13 +119,20 @@ export const createApi = (
     if (!puzzle) {
       return fail(404, 'not_found', 'This post has no puzzle');
     }
-    return { puzzle, player: await scope.getPlayer(), postId };
+    const player = await scope.getPlayer();
+    subjects.set(c, {
+      user: player?.id,
+      name: player?.name,
+      puzzle: puzzle.number,
+      post: postId,
+    });
+    return { puzzle, player, postId };
   };
 
   api.get('/init', async (c) => {
     try {
       const scope = await resolve(c);
-      const request = await readRequest(scope);
+      const request = await readRequest(c, scope);
       if (isFailure(request)) return failed(c, request);
       return c.json<InitResponse>(await getInit(scope.deps, request));
     } catch (error) {
@@ -114,9 +143,13 @@ export const createApi = (
   api.post('/start', async (c) => {
     try {
       const scope = await resolve(c);
-      const request = await readRequest(scope);
+      const request = await readRequest(c, scope);
       if (isFailure(request)) return failed(c, request);
-      return c.json<StartResponse>(await startAttempt(scope.deps, request));
+      const started = await startAttempt(scope.deps, request);
+      if (request.player !== null) {
+        logEvent('start', { ...about(c), startedAt: started.startedAt });
+      }
+      return c.json<StartResponse>(started);
     } catch (error) {
       return serverError(c, 'Start', error);
     }
@@ -125,7 +158,7 @@ export const createApi = (
   api.post('/guess', async (c) => {
     try {
       const scope = await resolve(c);
-      const request = await readRequest(scope);
+      const request = await readRequest(c, scope);
       if (isFailure(request)) return failed(c, request);
       const body: unknown = await c.req.json().catch(() => null);
       const guess = parseGuessBody(body);
@@ -141,6 +174,21 @@ export const createApi = (
       }
       const result = await submitGuess(scope.deps, { ...request, ...guess });
       if (!result.ok) return failed(c, result);
+      const { results, found, completed } = result.value;
+      logEvent('guess', {
+        ...about(c),
+        results: results.join(','),
+        found: found.length,
+      });
+      if (completed !== null && results.includes('found')) {
+        logEvent('finish', {
+          ...about(c),
+          timeMs: completed.timeMs,
+          rank: completed.rank,
+          players: completed.totalPlayers,
+          streak: completed.stats.currentStreak,
+        });
+      }
       return c.json<GuessResponse>(result.value);
     } catch (error) {
       return serverError(c, 'Guess', error);
@@ -150,7 +198,7 @@ export const createApi = (
   api.get('/leaderboard', async (c) => {
     try {
       const scope = await resolve(c);
-      const request = await readRequest(scope);
+      const request = await readRequest(c, scope);
       if (isFailure(request)) return failed(c, request);
       return c.json<LeaderboardResponse>(
         await getLeaderboard(scope.deps, request)
@@ -163,7 +211,7 @@ export const createApi = (
   api.get('/collection', async (c) => {
     try {
       const scope = await resolve(c);
-      const request = await readRequest(scope);
+      const request = await readRequest(c, scope);
       if (isFailure(request)) return failed(c, request);
       return c.json<CollectionResponse>(
         await getCollection(scope.deps, { player: request.player })
@@ -176,7 +224,7 @@ export const createApi = (
   api.get('/collection/results', async (c) => {
     try {
       const scope = await resolve(c);
-      const request = await readRequest(scope);
+      const request = await readRequest(c, scope);
       if (isFailure(request)) return failed(c, request);
       const dates = (c.req.query('dates') ?? '')
         .slice(0, MAX_RAW_MESSAGE_LENGTH)
@@ -196,7 +244,7 @@ export const createApi = (
   api.post('/share', async (c) => {
     try {
       const scope = await resolve(c);
-      const request = await readRequest(scope);
+      const request = await readRequest(c, scope);
       if (isFailure(request)) return failed(c, request);
       const body = parseShareBody(await c.req.json().catch(() => null));
       if (!body) {
@@ -215,6 +263,7 @@ export const createApi = (
         postComment: scope.userActions.postComment,
       });
       if (!result.ok) return failed(c, result);
+      logEvent('share', about(c));
       return c.json<ShareResponse>(result.value);
     } catch (error) {
       return serverError(c, 'Share', error);
@@ -224,7 +273,7 @@ export const createApi = (
   api.post('/challenge', async (c) => {
     try {
       const scope = await resolve(c);
-      const request = await readRequest(scope);
+      const request = await readRequest(c, scope);
       if (isFailure(request)) return failed(c, request);
       const body = parseChallengeBody(await c.req.json().catch(() => null));
       if (!body) {
@@ -243,6 +292,11 @@ export const createApi = (
         postTopLevelComment: scope.userActions.postTopLevelComment,
       });
       if (!result.ok) return failed(c, result);
+      logEvent('challenge', {
+        ...about(c),
+        to: body.username,
+        left: result.value.challengesLeft,
+      });
       return c.json<ChallengeResponse>(result.value);
     } catch (error) {
       return serverError(c, 'Challenge', error);
@@ -252,13 +306,14 @@ export const createApi = (
   api.post('/join', async (c) => {
     try {
       const scope = await resolve(c);
-      const request = await readRequest(scope);
+      const request = await readRequest(c, scope);
       if (isFailure(request)) return failed(c, request);
       const result = await joinSubreddit(scope.deps, {
         player: request.player,
         subscribe: scope.userActions.subscribe,
       });
       if (!result.ok) return failed(c, result);
+      logEvent('join', about(c));
       return c.json<JoinResponse>(result.value);
     } catch (error) {
       return serverError(c, 'Join', error);
@@ -268,7 +323,7 @@ export const createApi = (
   api.post('/sound', async (c) => {
     try {
       const scope = await resolve(c);
-      const request = await readRequest(scope);
+      const request = await readRequest(c, scope);
       if (isFailure(request)) return failed(c, request);
       const body: unknown = await c.req.json().catch(() => null);
       if (!isRecord(body) || typeof body['muted'] !== 'boolean') {
@@ -285,6 +340,31 @@ export const createApi = (
     }
   });
 
+  // A crash or an unexpected answer in the player's browser, sent so that it reaches the logs.
+  // It always answers 200 and never needs a puzzle or a login.
+  api.post('/client-error', async (c) => {
+    try {
+      const scope = await resolve(c);
+      const body: unknown = await c.req.json().catch(() => null);
+      const text = (key: string, max: number): string | undefined => {
+        const value = isRecord(body) ? body[key] : undefined;
+        return typeof value === 'string' ? value.slice(0, max) : undefined;
+      };
+      const player = await scope.getPlayer().catch(() => null);
+      logError('client_error', undefined, {
+        user: player?.id,
+        name: player?.name,
+        post: scope.postId,
+        where: text('where', 60),
+        message: text('message', 300),
+        stack: text('stack', 1200),
+      });
+    } catch (error) {
+      logError('api_error', error, { ...about(c), what: 'Client error' });
+    }
+    return c.json({ status: 'ok' });
+  });
+
   // The in-app admin tools: each acts on the caller's own data, for admins only.
   const adminRoute = (
     path: string,
@@ -294,13 +374,14 @@ export const createApi = (
     api.post(path, async (c) => {
       try {
         const scope = await resolve(c);
-        const request = await readRequest(scope);
+        const request = await readRequest(c, scope);
         if (isFailure(request)) return failed(c, request);
         const { player } = request;
         if (player === null || !isAdmin(scope.deps, player)) {
           return failed(c, fail(401, 'unauthorized', 'Admins only'));
         }
         await act(scope.deps, request.puzzle, player);
+        logEvent('admin', { ...about(c), what });
         return c.json<AdminResponse>({ status: 'ok' });
       } catch (error) {
         return serverError(c, what, error);

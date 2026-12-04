@@ -8,11 +8,14 @@ import { AppProvider } from '../../../../common/client/components/AppProvider.ts
 import { ErrorBoundary } from '../../../../common/client/components/ErrorBoundary.tsx';
 import { PaletteProvider } from '../../../../common/client/components/PaletteProvider.tsx';
 import { GameApp } from '../../../../common/client/components/GameApp.tsx';
+import { watchForErrors } from '../../../../common/client/api.ts';
 import { KitContext } from '../../../../common/client/kit.ts';
 import { PATCHWORK_KIT } from './kit.tsx';
 
 const container = document.getElementById('root');
 if (container === null) throw new Error('Missing #root element');
+
+watchForErrors();
 
 createRoot(container).render(
   <StrictMode>

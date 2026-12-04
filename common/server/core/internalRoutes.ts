@@ -6,6 +6,7 @@ import type { TriggerResponse, UiResponse } from '@devvit/web/shared';
 import { isRecord } from '../../shared/guards.ts';
 import { sweepAccounts } from './accountSweep.ts';
 import { resetAttempt } from './admin.ts';
+import { logError, logEvent } from './log.ts';
 import { resolvePuzzle } from './puzzles.ts';
 import type { DailyPostResult } from './puzzles.ts';
 import type { Deps } from './types.ts';
@@ -36,6 +37,7 @@ export const createInternal = (scope: InternalScope): Hono => {
           200
         );
       }
+      logEvent('daily_post', { by: 'menu', ...result });
       const id = result.postId.replace(/^t3_/, '');
       return c.json<UiResponse>(
         {
@@ -44,7 +46,7 @@ export const createInternal = (scope: InternalScope): Hono => {
         200
       );
     } catch (error) {
-      console.error(`Error creating post: ${error}`);
+      logError('daily_post', error, { by: 'menu' });
       return c.json<UiResponse>(
         { showToast: 'Failed to create post. Please try again.' },
         200
@@ -55,10 +57,10 @@ export const createInternal = (scope: InternalScope): Hono => {
   internal.post('/scheduler/daily-post', async (c) => {
     try {
       const result = await scope.ensureToday();
-      console.log(`Daily post ${result.status} for ${result.date}`);
+      logEvent('daily_post', { by: 'scheduler', ...result });
       return c.json({}, 200);
     } catch (error) {
-      console.error(`Daily post failed: ${error}`);
+      logError('daily_post', error, { by: 'scheduler' });
       return c.json({}, 500);
     }
   });
@@ -67,13 +69,22 @@ export const createInternal = (scope: InternalScope): Hono => {
   internal.post('/scheduler/account-sweep', async (c) => {
     try {
       const result = await sweepAccounts(scope.deps);
-      const line = `Account sweep: asked Reddit about ${result.checked} accounts, ${result.gone} are gone, removed the data of ${result.removed.length}, Reddit could not answer for ${result.unknown}`;
+      const fields = {
+        checked: result.checked,
+        gone: result.gone,
+        unknown: result.unknown,
+        removed: result.removed.length,
+        ids: result.removed.length > 0 ? result.removed.join(',') : undefined,
+      };
       // A run in which Reddit mostly cannot answer removes nothing, so it must not pass unseen.
-      if (result.unknown * 2 > result.checked) console.error(line);
-      else console.log(line);
+      if (result.unknown * 2 > result.checked) {
+        logError('account_sweep', undefined, fields);
+      } else {
+        logEvent('account_sweep', fields);
+      }
       return c.json({}, 200);
     } catch (error) {
-      console.error(`Account sweep failed: ${error}`);
+      logError('account_sweep', error);
       return c.json({}, 500);
     }
   });
@@ -83,9 +94,9 @@ export const createInternal = (scope: InternalScope): Hono => {
   internal.post('/triggers/on-app-install', async (c) => {
     try {
       const result = await scope.ensureToday();
-      console.log(`Install: daily post ${result.status} for ${result.date}`);
+      logEvent('daily_post', { by: 'install', ...result });
     } catch (error) {
-      console.error(`Install: could not create the post: ${error}`);
+      logError('daily_post', error, { by: 'install' });
     }
     return c.json<TriggerResponse>({}, 200);
   });
@@ -109,6 +120,12 @@ export const createInternal = (scope: InternalScope): Hono => {
       const puzzle = await resolvePuzzle(scope.deps.store, targetId, undefined);
       if (!puzzle) return toast(notAppPost);
       const result = await resetAttempt(scope.deps, puzzle, userId);
+      logEvent('reset', {
+        user: userId,
+        puzzle: puzzle.number,
+        post: targetId,
+        result: result.status,
+      });
       if (result.status === 'nothing_to_reset') {
         return toast(
           `Nothing to reset: you have not started ${scope.deps.app.name} #${puzzle.number}.`
@@ -123,7 +140,7 @@ export const createInternal = (scope: InternalScope): Hono => {
         `Your attempt on ${scope.deps.app.name} #${puzzle.number} was reset. Reload the post to play again.`
       );
     } catch (error) {
-      console.error(`Error resetting an attempt: ${error}`);
+      logError('reset', error);
       return toast('Failed to reset your attempt. Please try again.');
     }
   });

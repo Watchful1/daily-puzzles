@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Component, Fragment } from 'react';
+import { reportClientError } from '../api.ts';
 import { Button } from './Button.tsx';
 
 type ErrorBoundaryProps = { children: ReactNode };
@@ -7,7 +8,8 @@ type ErrorBoundaryState = { failed: boolean; generation: number };
 
 /**
  * Catches errors thrown while rendering and shows a message with a Reload button instead of a
- * blank screen. Reload remounts the whole app, which loads its data again.
+ * blank screen, and reports the error to the server's log. Reload remounts the whole app, which
+ * loads its data again.
  */
 export class ErrorBoundary extends Component<
   ErrorBoundaryProps,
@@ -17,6 +19,10 @@ export class ErrorBoundary extends Component<
 
   static getDerivedStateFromError(): Partial<ErrorBoundaryState> {
     return { failed: true };
+  }
+
+  override componentDidCatch(error: unknown): void {
+    reportClientError('render', error);
   }
 
   override render(): ReactNode {

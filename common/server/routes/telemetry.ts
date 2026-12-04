@@ -11,6 +11,7 @@ import {
   parseProgress,
 } from '../core/telemetryParse.ts';
 import type { Parsed } from '../core/telemetryParse.ts';
+import { logError } from '../core/log.ts';
 
 /** The receipt the SDK uses when the outcome is unknown. */
 const UNKNOWN_RECEIPT = {
@@ -37,7 +38,7 @@ const handle = async <T>(
     }
     return c.json(await send(parsed.value));
   } catch (error) {
-    console.error(`Telemetry request failed: ${error}`);
+    logError('telemetry', error, { path: c.req.path });
     return c.json(
       { error: 'Internal server error', receipt: UNKNOWN_RECEIPT },
       500

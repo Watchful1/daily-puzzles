@@ -39,7 +39,7 @@ export const ChallengesDialog = ({
                   key={challenge.username}
                   className="flex items-start gap-1.5"
                 >
-                  <Avatar url={challenge.avatarUrl} />
+                  <Avatar url={challenge.avatarUrl} name={challenge.username} />
                   <span>{incomingResult(challenge, timeMs).line}</span>
                 </li>
               ))}
@@ -56,7 +56,7 @@ export const ChallengesDialog = ({
                   key={challenge.username}
                   className="flex items-start gap-1.5"
                 >
-                  <Avatar url={challenge.avatarUrl} />
+                  <Avatar url={challenge.avatarUrl} name={challenge.username} />
                   <span>{outgoingLine(challenge, timeMs)}</span>
                 </li>
               ))}

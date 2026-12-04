@@ -17,6 +17,7 @@ import {
   nameIdsKey,
   namesKey,
 } from './keys.ts';
+import { logEvent } from './log.ts';
 import { scoreTimeMs } from './score.ts';
 import type { StoreOp } from './store.ts';
 import type { Deps, PuzzleRef } from './types.ts';
@@ -268,7 +269,17 @@ export const settleChallenge = async (
       box.settled = settled;
       return writeBoth(puzzle, settled);
     });
-    if (committed) return box.settled;
+    if (committed) {
+      logEvent('challenge_settled', {
+        puzzle: puzzle.number,
+        from: record.challengerName,
+        to: record.challengedName,
+        result: box.settled?.result,
+        timeMs: record.timeMs,
+        theirTimeMs: friendTimeMs,
+      });
+      return box.settled;
+    }
     // Not committed: either nothing is pending any more, or a write raced. Look again.
     const current = await readOne(deps, key, record.challenged);
     if (current === null || current.result !== 'pending') return null;

@@ -345,6 +345,18 @@ export type SoundResponse = {
 };
 
 /**
+ * POST /api/client-error
+ * Reports a problem in the player's browser so that it reaches the server's log: `where` is the
+ * kind (`render`, `window`, `promise`, `response`), `message` what went wrong and `stack` the
+ * stack trace when there is one. Always answers HTTP 200 `{ status: 'ok' }`, logged in or not.
+ */
+export type ClientErrorRequest = {
+  where: string;
+  message: string;
+  stack?: string;
+};
+
+/**
  * POST /api/admin/reset, POST /api/admin/sample-history, POST /api/admin/clear-sample-history
  * The in-app admin tools, each acting on the caller's own data only. Anyone who is not an admin
  * (see InitResponse.admin) gets HTTP 401 `unauthorized`.

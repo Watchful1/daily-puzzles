@@ -4,6 +4,7 @@ import { formatPuzzleDate } from '../../shared/format.ts';
 import { isValidDateString, puzzleDateAt } from '../../shared/puzzle.ts';
 import { MAX_TRANSACTION_ATTEMPTS } from './constants.ts';
 import { datesKey, metaKey, postKey, postsKey, puzzleKey } from './keys.ts';
+import { logError } from './log.ts';
 import { isRecord } from '../../shared/guards.ts';
 import { parseNumber } from './parse.ts';
 import type { Store, StoreOp } from './store.ts';
@@ -248,13 +249,13 @@ const addPinnedCommentOnce = async (
       stored = true;
     }
   } catch (error) {
-    console.error(`Could not add the pinned comment to ${postId}: ${error}`);
+    logError('pinned_comment', error, { post: postId });
   }
   if (!stored) {
     await store
       .hDel(puzzleKey(date), ['stickyClaimedAt', 'stickyClaimToken'])
       .catch((error: unknown) => {
-        console.error(`Could not release the pinned comment claim: ${error}`);
+        logError('pinned_comment', error, { post: postId, what: 'release' });
       });
   }
 };

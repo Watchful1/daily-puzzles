@@ -1,3 +1,5 @@
+import { logError } from './log.ts';
+
 /**
  * Runs work that must never fail the request it follows (setting flair, replying to a
  * comment). A failure is logged and swallowed.
@@ -9,6 +11,6 @@ export const bestEffort = async (
   try {
     await action();
   } catch (error) {
-    console.error(`${what} failed: ${error}`);
+    logError('best_effort', error, { what });
   }
 };

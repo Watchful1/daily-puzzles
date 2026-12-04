@@ -24,7 +24,7 @@ const Row = ({ entry }: { entry: LeaderboardEntry }) => (
     <span className="w-9 shrink-0 text-right text-muted tabular-nums">
       #{entry.rank}
     </span>
-    <Avatar url={entry.avatarUrl} />
+    <Avatar url={entry.avatarUrl} name={entry.username} />
     <span className="flex min-w-0 flex-1 gap-1">
       <span className="min-w-0 truncate">{entry.username}</span>
       {entry.isMe && <span className="shrink-0">(you)</span>}
