@@ -50,7 +50,7 @@ import {
 
 /**
  * How long the play area takes to show a finished quilt: the last row is sewn in, the quilting
- * runs over the whole quilt in time with the machine in the finish sound, and the quilt is
+ * runs over the whole quilt while the finish sound waits, and the quilt is
  * flicked so that a wave runs through it.
  */
 export const QUILT_FINISH_MS =

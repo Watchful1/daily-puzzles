@@ -20,15 +20,14 @@ export type SoundName =
 export const MUTED_KEY = 'tern.muted';
 
 /**
- * With `machine`, a sewing machine runs after the notes of `found` (briefly) and of `finish` (for
- * longer, with the closing phrase after it). This is how long after the tap each run starts and
- * how long it lasts, in seconds.
+ * How long after the tap the stitching of a found match and of a finished puzzle starts, and how
+ * long it lasts, in seconds. The stitching is silent; with `sewn`, the finish sound waits for it.
  */
 export const FOUND_RUN = { delay: 0.4, length: 0.3 } as const;
 export const FINISH_RUN = { delay: 0.5, length: 1.5 } as const;
 
 /**
- * With `machine`, the finished cloth is then flicked: a soft thump as a wave runs through it.
+ * With `sewn`, the finished cloth is then flicked: a soft thump as a wave runs through it.
  * This is how long the wave takes, in seconds; the closing phrase follows it.
  */
 export const FINISH_WAVE = 0.7;
@@ -114,7 +113,7 @@ export const setMuted = (value: boolean): void => {
   for (const listener of listeners) listener();
 };
 
-/** A short burst of filtered noise: a pin into cloth, or one stitch of the machine. */
+/** A short burst of filtered noise: a pin into cloth. */
 const tick = (
   { context, noise }: Engine,
   out: AudioNode,
@@ -184,38 +183,6 @@ const pluck = (
   );
 };
 
-/** The sewing machine running: a quick row of stitches over a low hum that fades in and out. */
-const machine = (
-  engine: Engine,
-  out: AudioNode,
-  at: number,
-  length: number
-): void => {
-  const { context } = engine;
-  const hum = context.createOscillator();
-  hum.type = 'sawtooth';
-  hum.frequency.setValueAtTime(70, at);
-  hum.frequency.linearRampToValueAtTime(92, at + Math.min(0.25, length / 2));
-  hum.frequency.setValueAtTime(92, at + length - 0.12);
-  hum.frequency.linearRampToValueAtTime(70, at + length);
-  const filter = context.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.frequency.value = 320;
-  const level = context.createGain();
-  level.gain.setValueAtTime(0.0001, at);
-  level.gain.exponentialRampToValueAtTime(0.035, at + 0.08);
-  level.gain.setValueAtTime(0.035, at + length - 0.1);
-  level.gain.exponentialRampToValueAtTime(0.0001, at + length);
-  hum.connect(filter).connect(level).connect(out);
-  hum.start(at);
-  hum.stop(at + length + 0.02);
-  const stitch = 1 / 15;
-  for (let t = 0.03; t < length - 0.02; t += stitch) {
-    tick(engine, out, at + t, 2400, 0.05, 0.022);
-    tick(engine, out, at + t + stitch / 2, 900, 0.025, 0.02);
-  }
-};
-
 const E5 = 659.25;
 const A5 = 880;
 const C6 = 1046.5;
@@ -225,7 +192,7 @@ const schedule = (
   engine: Engine,
   out: AudioNode,
   name: SoundName,
-  machineRuns: boolean
+  sewn: boolean
 ): void => {
   const at = engine.context.currentTime + 0.005;
   switch (name) {
@@ -240,9 +207,6 @@ const schedule = (
     case 'found':
       pluck(engine, out, at, E5, 0.13);
       pluck(engine, out, at + 0.09, A5, 0.13);
-      if (machineRuns) {
-        machine(engine, out, at + FOUND_RUN.delay, FOUND_RUN.length);
-      }
       return;
     case 'wrong':
       tone(engine, out, at, 'sine', 150, 72, 0.22, 0.2);
@@ -258,8 +222,7 @@ const schedule = (
       pluck(engine, out, at, E5, 0.13);
       pluck(engine, out, at + 0.09, A5, 0.13);
       let end = at + 0.35;
-      if (machineRuns) {
-        machine(engine, out, at + FINISH_RUN.delay, FINISH_RUN.length);
+      if (sewn) {
         const flick = at + FINISH_RUN.delay + FINISH_RUN.length;
         tick(engine, out, flick, 240, 0.3, 0.3);
         tone(engine, out, flick, 'sine', 120, 60, 0.14, 0.35);
@@ -275,10 +238,10 @@ const schedule = (
 
 /**
  * Plays a sound. Call it from the handler of the tap that causes it. It does nothing when the
- * sounds are off or the browser has no Web Audio. `machine` adds the sewing machine to the sounds
- * that have one.
+ * sounds are off or the browser has no Web Audio. With `sewn`, the finish sound waits while
+ * the finished cloth is stitched, then adds the thump of its flick.
  */
-export const playSound = (name: SoundName, machine = false): void => {
+export const playSound = (name: SoundName, sewn = false): void => {
   if (isMuted()) return;
   const current = getEngine();
   if (current === null) return;
@@ -287,7 +250,7 @@ export const playSound = (name: SoundName, machine = false): void => {
     const out = current.context.createGain();
     out.connect(current.master);
     if (name === 'finish') finishing = out;
-    schedule(current, out, name, machine);
+    schedule(current, out, name, sewn);
   } catch (error) {
     console.warn('A sound could not be played.', error);
   }

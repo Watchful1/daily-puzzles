@@ -81,7 +81,7 @@ const tapSound = (previous: GameState, next: GameState): SoundName | null => {
 export const useGame = (options: UseGameOptions): GameHandle => {
   const { board, found, foundAtMs, ranked } = options;
   const { look } = useLook();
-  const { machineSounds = false } = lookKitById(useKit(), look.id);
+  const { sewnSounds = false } = lookKitById(useKit(), look.id);
   const [state, setState] = useState(() =>
     initialGameState(board, found, foundAtMs)
   );
@@ -125,7 +125,7 @@ export const useGame = (options: UseGameOptions): GameHandle => {
       if (effect && ranked) queueRef.current?.push(effect.tern, effect.atMs);
       if (action.type === 'tap') {
         const sound = tapSound(previous, next);
-        if (sound !== null) playSound(sound, machineSounds);
+        if (sound !== null) playSound(sound, sewnSounds);
       }
       if (ranked && action.type === 'tap') {
         if (next.found.length > previous.found.length) {
@@ -135,7 +135,7 @@ export const useGame = (options: UseGameOptions): GameHandle => {
         }
       }
     },
-    [ranked, machineSounds]
+    [ranked, sewnSounds]
   );
 
   // Asks the server what it has recorded and adopts it. Resolves false if the server could not

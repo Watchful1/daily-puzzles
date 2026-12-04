@@ -88,8 +88,8 @@ export type LookKit = {
   PlayArea: ComponentType<PlayAreaProps>;
   /** Whether the play area shows the timer and the found count itself, so the header leaves them out. */
   showsOwnTimer: boolean;
-  /** Whether a sewing machine runs in the sounds of a match found and of the puzzle finished. */
-  machineSounds?: boolean;
+  /** Whether the finish sound waits for the finished cloth to be stitched and then flicked. */
+  sewnSounds?: boolean;
   /**
    * How long the play area takes to show the finished puzzle, in ms, when it has something to
    * show (Patchwork quilts the whole quilt). The results wait this long, or until a tap.

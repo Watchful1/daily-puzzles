@@ -19,7 +19,7 @@ export const PATCHWORK_KIT: GameKit = {
       Item: PatchItem,
       PlayArea: PatchworkPlayArea,
       showsOwnTimer: false,
-      machineSounds: true,
+      sewnSounds: true,
       finishMs: QUILT_FINISH_MS,
       Hero: PatchworkHero,
       Figure: PatchworkFigure,
