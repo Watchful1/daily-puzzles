@@ -7,7 +7,6 @@ import {
   PatchworkHero,
   PatchworkPlayArea,
   PatchworkPreview,
-  PatternPicker,
   QUILT_FINISH_MS,
 } from './PatchworkPlayArea.tsx';
 import { PatchworkCollection, PatchworkRecord } from './QuiltHistory.tsx';
@@ -25,7 +24,6 @@ export const PATCHWORK_KIT: GameKit = {
       Figure: PatchworkFigure,
       Record: PatchworkRecord,
       collection: { name: 'Quilts', View: PatchworkCollection },
-      AdminTools: PatternPicker,
       Preview: PatchworkPreview,
       rulesNote: (app) =>
         `Every ${app.match} you find is sewn into the quilt, and the patches stay on the table.`,

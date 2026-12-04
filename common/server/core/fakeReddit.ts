@@ -6,7 +6,10 @@ export type FakeApp = {
   actions: AppActions;
   flairs: { username: string; played: number }[];
   replies: { parentCommentId: string; text: string }[];
-  /** Names (lower case) for which `userExists` answers false. Everything else exists. */
+  /**
+   * Names (lower case) for which `userExists` answers false and `getUserId` null. Everything
+   * else exists, with the id `t2_` and the name in lower case.
+   */
   missingUsers: Set<string>;
   /** User ids for which `accountExists` answers false. Every other account exists. */
   deletedAccounts: Set<string>;
@@ -59,6 +62,12 @@ export const createFakeApp = (): FakeApp => {
         }
         return Promise.resolve(!fake.missingUsers.has(username.toLowerCase()));
       },
+      getUserId: (username) =>
+        Promise.resolve(
+          fake.missingUsers.has(username.toLowerCase())
+            ? null
+            : `t2_${username.toLowerCase()}`
+        ),
       accountExists: (userId) => {
         if (fake.unknownAccounts.has(userId)) {
           return Promise.reject(new Error('lookup failed'));
@@ -76,6 +85,7 @@ export const quietApp: AppActions = {
   replyAsApp: () => Promise.resolve(),
   getAvatarUrl: () => Promise.resolve(null),
   userExists: () => Promise.resolve(true),
+  getUserId: (username) => Promise.resolve(`t2_${username.toLowerCase()}`),
   accountExists: () => Promise.resolve(true),
 };
 

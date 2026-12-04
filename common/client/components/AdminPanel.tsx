@@ -1,12 +1,5 @@
 import { useState } from 'react';
-import {
-  adminAddSampleHistory,
-  adminClearSampleHistory,
-  adminReset,
-  errorMessage,
-} from '../api.ts';
-import { useLook } from '../hooks/useLook.ts';
-import { lookKitById, useKit } from '../kit.ts';
+import { adminRemovePlayer, adminReset, errorMessage } from '../api.ts';
 
 type AdminPanelProps = {
   /** Finds the rows still missing, one after another; null when no game is being played. */
@@ -24,11 +17,13 @@ const TOOL =
  * watched. The server checks every tool that changes data.
  */
 export const AdminPanel = ({ onSolve, onRestart }: AdminPanelProps) => {
-  const { look } = useLook();
-  const { AdminTools } = lookKitById(useKit(), look.id);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  /** The username whose removal waits for a second press. */
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const target = name.trim();
 
   const run = async (what: string, act: () => Promise<unknown>) => {
     setBusy(true);
@@ -65,25 +60,46 @@ export const AdminPanel = ({ onSolve, onRestart }: AdminPanelProps) => {
           >
             {onSolve === null ? 'Solve (press Play first)' : 'Solve the puzzle'}
           </button>
-          <button
-            type="button"
-            className={TOOL}
-            disabled={busy}
-            onClick={() => void run('Adding history', adminAddSampleHistory)}
+          <form
+            className="flex flex-col gap-1 border-t border-line pt-1"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (confirming !== target) {
+                setNote(null);
+                setConfirming(target);
+                return;
+              }
+              setConfirming(null);
+              void run('Removing the player', () => adminRemovePlayer(target));
+            }}
           >
-            Add sample history
-          </button>
-          <button
-            type="button"
-            className={TOOL}
-            disabled={busy}
-            onClick={() =>
-              void run('Clearing history', adminClearSampleHistory)
-            }
-          >
-            Clear sample history
-          </button>
-          {AdminTools !== undefined && <AdminTools />}
+            <label className="flex flex-col gap-0.5 text-xs font-semibold text-muted">
+              Remove a player's data
+              <input
+                type="text"
+                value={name}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  setConfirming(null);
+                }}
+                placeholder="username"
+                autoCapitalize="none"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={24}
+                className="min-h-8 rounded-md border border-line bg-panel px-2 text-xs font-normal text-ink"
+              />
+            </label>
+            <button
+              type="submit"
+              className={TOOL}
+              disabled={busy || target === ''}
+            >
+              {confirming !== null && confirming === target
+                ? `Really remove ${target}? It can't be undone`
+                : 'Remove player'}
+            </button>
+          </form>
           {note !== null && (
             <p role="alert" className="text-xs text-bad">
               {note}

@@ -83,6 +83,7 @@ void test('a full game: init, start, batched guesses, leaderboard, share', async
         timeMs: 42_000,
         isMe: true,
         avatarUrl: null,
+        hidden: false,
       },
     ],
     me: {
@@ -91,6 +92,7 @@ void test('a full game: init, start, batched guesses, leaderboard, share', async
       timeMs: 42_000,
       isMe: true,
       avatarUrl: null,
+      hidden: false,
     },
     totalPlayers: 1,
     standing: { percentile: null, histogram: null },
@@ -288,41 +290,43 @@ void test('the collection lists the puzzles, with the result of one the player h
   assert.deepEqual(loggedOut.json, { puzzles: [] });
 });
 
-void test('the admin tools are for admins only and act on the caller', async () => {
+void test('the admin tools are for admins only', async () => {
   const { send } = await setupApi({ admins: ['alice'] });
-  for (const path of [
-    '/admin/reset',
-    '/admin/sample-history',
-    '/admin/clear-sample-history',
-  ]) {
-    assert.equal((await send('POST', path, { user: 'bob' })).status, 401);
-    assert.equal((await send('POST', path)).status, 401);
+  for (const path of ['/admin/reset', '/admin/remove-player']) {
+    const body = { username: 'alice' };
+    assert.equal((await send('POST', path, { user: 'bob', body })).status, 401);
+    assert.equal((await send('POST', path, { body })).status, 401);
   }
   const init = await send('GET', '/init', { user: 'Alice' });
   assert.ok(isRecord(init.json) && init.json['admin'] === true);
   const other = await send('GET', '/init', { user: 'bob' });
   assert.ok(isRecord(other.json) && other.json['admin'] === false);
 
-  const count = async (user: string): Promise<number> => {
-    const { json } = await send('GET', '/collection', { user });
-    assert.ok(isRecord(json) && Array.isArray(json['puzzles']));
-    return json['puzzles'].length;
-  };
-  const added = await send('POST', '/admin/sample-history', { user: 'alice' });
-  assert.deepEqual(added.json, { status: 'ok' });
-  // The posted puzzle and the thirty samples; the samples are the caller's alone.
-  assert.equal(await count('alice'), 31);
-  assert.equal(await count('bob'), 1);
-
-  await send('POST', '/admin/clear-sample-history', { user: 'alice' });
-  assert.equal(await count('alice'), 1);
-
-  // Reset puts a started attempt back to not started.
+  // Reset puts the caller's started attempt back to not started.
   await send('POST', '/start', { user: 'alice', body: {} });
   await send('POST', '/admin/reset', { user: 'alice' });
   const after = await send('GET', '/init', { user: 'alice' });
   assert.ok(isRecord(after.json));
   assert.deepEqual(after.json['attempt'], { status: 'not_started' });
+});
+
+void test('an admin removes a named player’s data', async () => {
+  const { send } = await setupApi({ admins: ['alice'] });
+  const remove = (username: unknown) =>
+    send('POST', '/admin/remove-player', { user: 'alice', body: { username } });
+  await send('POST', '/start', { user: 'bob', body: {} });
+  const started = await send('GET', '/init', { user: 'bob' });
+  assert.ok(isRecord(started.json) && isRecord(started.json['attempt']));
+  assert.notEqual(started.json['attempt']['status'], 'not_started');
+
+  assert.equal((await remove(undefined)).status, 400);
+  assert.equal((await remove('no')).status, 400);
+
+  // The name is matched whatever its case, with or without `u/`.
+  assert.deepEqual((await remove('u/BOB')).json, { status: 'ok' });
+  const gone = await send('GET', '/init', { user: 'bob' });
+  assert.ok(isRecord(gone.json));
+  assert.deepEqual(gone.json['attempt'], { status: 'not_started' });
 });
 
 void test('the sound choice is kept for the player and needs a login', async () => {

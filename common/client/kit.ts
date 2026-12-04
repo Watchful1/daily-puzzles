@@ -109,8 +109,6 @@ export type LookKit = {
    * results screen ("Quilts"). Without it the results screen has no such tab.
    */
   collection?: { name: string; View: ComponentType<CollectionProps> };
-  /** Extra tools for the in-app admin panel, if the look has any. */
-  AdminTools?: ComponentType;
   /** A tiny picture of the look for the look switch, `height` px tall. */
   Preview: ComponentType<{ height: number }>;
   /** A sentence added to the written rules about playing, if the look needs one. */

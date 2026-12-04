@@ -36,17 +36,7 @@ import {
   tableSize,
 } from './quiltLayout.ts';
 import { QuiltWave } from './QuiltWave.tsx';
-import {
-  FLICKS,
-  chooseFlick,
-  choosePattern,
-  usePatternChoice,
-} from './patternChoice.ts';
-import {
-  QUILTING_PATTERNS,
-  quiltingThreads,
-  quiltingPattern,
-} from './quilting.ts';
+import { quiltingThreads, quiltingPattern } from './quilting.ts';
 
 /**
  * How long the play area takes to show a finished quilt: the last row is sewn in, the quilting
@@ -55,9 +45,6 @@ import {
  */
 export const QUILT_FINISH_MS =
   (FINISH_RUN.delay + FINISH_RUN.length + FINISH_WAVE) * 1000 + 250;
-
-/** How long one strip of the quilt takes to rise and settle as the wave passes, in seconds. */
-const WAVE_RISE = 0.34;
 
 /** One patch drawn on its own, for mini items, the tutorial and the examples. */
 export const PatchItem = ({
@@ -81,9 +68,6 @@ const TILTS: readonly number[] = [-4, 3, -2, 5, 2, -5, 4, -3, -1, 3, -4, 2];
 /** When the quilting is sewn, from the moment it is drawn, in seconds. */
 type Run = { delay: number; length: number };
 
-/** How a pattern chosen with the admin tool is sewn onto a quilt that already had its own. */
-const CHOSEN_RUN: Run = { delay: 0.1, length: 1.5 };
-
 type QuiltingProps = {
   rows: readonly TernIds[];
   /** The size of the quilt's blocks together, and of one block, in px. */
@@ -102,7 +86,6 @@ type QuiltingProps = {
  * thread pulls the cloth in. When it is sewn, a mask uncovers its two threads from their starts
  * at the same time and the stitches are bright; afterwards, and on a quilt shown finished, they
  * are only a hint.
- * A pattern chosen with the admin tool replaces the quilt's own and is sewn as it is chosen.
  */
 const Quilting = ({
   rows,
@@ -114,19 +97,12 @@ const Quilting = ({
   run,
 }: QuiltingProps) => {
   const maskId = `quilting-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
-  const chosen = usePatternChoice();
-  const threads = quiltingThreads(
-    chosen.pattern ?? quiltingPattern(rows),
-    width,
-    height,
-    block
-  );
+  const threads = quiltingThreads(quiltingPattern(rows), width, height, block);
   const path = threads.join('');
-  const sewn = run ?? (chosen.count > 0 ? CHOSEN_RUN : undefined);
+  const sewn = run;
   const thread = Math.max(0.6, block / 40);
   return (
     <svg
-      key={chosen.count}
       aria-hidden="true"
       className="quilting"
       viewBox={`0 0 ${width} ${height}`}
@@ -204,8 +180,6 @@ type QuiltProps = {
    * True on the play area, where a new row waits for its patches to arrive from the table.
    */
   live?: boolean;
-  /** True to flick the finished quilt a strip of blocks at a time once its quilting is sewn. */
-  tileWave?: boolean;
   /** Given, the quilting of a full quilt is sewn over this time instead of being there at once. */
   quiltingRun?: Run | undefined;
 };
@@ -214,12 +188,8 @@ type QuiltProps = {
  * The quilt: six rows of three blocks. A row found is sewn in with its three patches, each
  * drawn to its block's edges so that neighbours touch; the rest is bare backing. Each row is a
  * list item that says what it holds. Once every row is in, the quilt is quilted: stitches run
- * over the whole of it.
- *
- * With `tileWave` the finished quilt is then flicked a strip at a time: it is cut into strips
- * across its length, blocks and stitches together, and each strip rises and settles a moment
- * after the one before, so a wave runs from one end to the other. (The play area's usual flick
- * is the smoother `QuiltWave`, drawn over the quilt.)
+ * over the whole of it. (The play area's flick of a finished quilt is `QuiltWave`, drawn over
+ * this one.)
  */
 export const Quilt = ({
   found,
@@ -230,7 +200,6 @@ export const Quilt = ({
   foundAtMs,
   slots = TERNS_PER_BOARD,
   live = false,
-  tileWave = false,
   quiltingRun,
 }: QuiltProps) => {
   const app = useApp();
@@ -238,17 +207,6 @@ export const Quilt = ({
   const rows = Array.from({ length: slots }, (_, i) => found[i]);
   const lines = (slots * 3) / cols;
   const full = found.length >= slots;
-  // The wave runs down a quilt whose rows lie under each other, and along one that is wide.
-  const down = cols === 3;
-  const strips = down ? lines : cols;
-  const wave = tileWave && full && quiltingRun !== undefined;
-  const waveStep = (FINISH_WAVE - WAVE_RISE) / Math.max(1, strips - 1);
-  const waveAt = (strip: number): string =>
-    quiltingRun === undefined
-      ? '0s'
-      : `${quiltingRun.delay + quiltingRun.length + strip * waveStep}s`;
-  const stripOf = (row: number, place: number): number =>
-    down ? row : (row % 2) * 3 + place;
   const name = upperFirst(app.match);
   const repeatedKey = repeated === null ? null : ternKey(repeated);
   const rowName = (row: TernIds, i: number): string =>
@@ -280,17 +238,11 @@ export const Quilt = ({
           aria-label={row ? rowName(row, i) : `${name} ${i + 1}: not found yet`}
         >
           {row
-            ? row.map((id, place) => (
+            ? row.map((id) => (
                 <div
                   key={id}
-                  className={`quilt-block ${wave ? 'quilt-wave' : ''}`}
-                  style={{
-                    width: block,
-                    height: block,
-                    animationDelay: wave
-                      ? waveAt(stripOf(i, place))
-                      : undefined,
-                  }}
+                  className="quilt-block"
+                  style={{ width: block, height: block }}
                 >
                   <QuiltBlock card={cardFromId(id)} sewn />
                 </div>
@@ -304,7 +256,7 @@ export const Quilt = ({
               ))}
         </li>
       ))}
-      {full && !wave && (
+      {full && (
         <li aria-hidden="true" className="contents">
           <Quilting
             rows={found}
@@ -315,37 +267,6 @@ export const Quilt = ({
             top={binding}
             run={quiltingRun}
           />
-        </li>
-      )}
-      {full && wave && (
-        <li aria-hidden="true" className="contents">
-          {Array.from({ length: strips }, (_, strip) => {
-            const x = down ? 0 : strip * block;
-            const y = down ? strip * block : 0;
-            return (
-              <div
-                key={strip}
-                className="quilting-strip quilt-wave"
-                style={{
-                  left: binding + x,
-                  top: binding + y,
-                  width: down ? cols * block : block,
-                  height: down ? block : lines * block,
-                  animationDelay: waveAt(strip),
-                }}
-              >
-                <Quilting
-                  rows={found}
-                  width={cols * block}
-                  height={lines * block}
-                  block={block}
-                  left={-x}
-                  top={-y}
-                  run={quiltingRun}
-                />
-              </div>
-            );
-          })}
         </li>
       )}
     </ol>
@@ -363,14 +284,12 @@ export const PatchworkPlayArea = ({
   height,
 }: PlayAreaProps) => {
   const { palette } = usePalette();
-  const { flick } = usePatternChoice();
   const layout = quiltLayout(width, height);
   if (layout.patch <= 0) return null;
   const table = tableSize(layout);
   const quilt = quiltSize(layout);
   const places = areaPlaces(layout);
   const finished = state.found.length >= TERNS_PER_BOARD;
-  const clothWave = finished && flick === 'cloth';
   const waveStart = FINISH_RUN.delay + FINISH_RUN.length;
   const place = (index: number): CSSProperties => {
     const { x, y } = patchPlace(index, layout.patch);
@@ -453,13 +372,13 @@ export const PatchworkPlayArea = ({
           })}
         </div>
         <div
-          className={`absolute ${clothWave ? 'quilt-under-flick' : ''}`}
+          className={`absolute ${finished ? 'quilt-under-flick' : ''}`}
           style={{
             left: places.quilt.x,
             top: places.quilt.y,
             ...quilt,
-            animationDelay: clothWave ? `${waveStart}s` : undefined,
-            animationDuration: clothWave ? `${FINISH_WAVE}s` : undefined,
+            animationDelay: finished ? `${waveStart}s` : undefined,
+            animationDuration: finished ? `${FINISH_WAVE}s` : undefined,
           }}
         >
           <Quilt
@@ -469,11 +388,10 @@ export const PatchworkPlayArea = ({
             binding={QUILT_BINDING}
             repeated={state.noticeTern}
             live
-            tileWave={flick === 'tiles'}
             quiltingRun={FINISH_RUN}
           />
         </div>
-        {clothWave && (
+        {finished && (
           <div
             className="absolute"
             style={{ left: places.quilt.x, top: places.quilt.y, ...quilt }}
@@ -539,45 +457,6 @@ export const PatchworkHero = ({ height }: { height: number }) => {
         quiltingRun={{ delay: 0.5, length: 1.8 }}
       />
     </div>
-  );
-};
-
-/**
- * The admin tools for the finish: which flick the next finished quilt gets, and the quilting
- * pattern, tried on whatever quilts are on screen.
- */
-export const PatternPicker = () => {
-  const { pattern, flick } = usePatternChoice();
-  const options = [null, ...QUILTING_PATTERNS];
-  return (
-    <>
-      <fieldset className="pattern-picker">
-        <legend>Flick when finished</legend>
-        {FLICKS.map((option) => (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={option === flick}
-            onClick={() => chooseFlick(option)}
-          >
-            {option}
-          </button>
-        ))}
-      </fieldset>
-      <fieldset className="pattern-picker">
-        <legend>Quilting pattern</legend>
-        {options.map((option) => (
-          <button
-            key={option ?? 'own'}
-            type="button"
-            aria-pressed={option === pattern}
-            onClick={() => choosePattern(option)}
-          >
-            {option ?? 'by day'}
-          </button>
-        ))}
-      </fieldset>
-    </>
   );
 };
 

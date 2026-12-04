@@ -11,8 +11,11 @@ import type {
   InitResponse,
   JoinResponse,
   LeaderboardResponse,
+  RemovePlayerRequest,
   ShareRequest,
   ShareResponse,
+  HiddenRequest,
+  HiddenResponse,
   SoundRequest,
   SoundResponse,
   StartResponse,
@@ -31,6 +34,7 @@ import {
   isJoinResponse,
   isLeaderboardResponse,
   isShareResponse,
+  isHiddenResponse,
   isSoundResponse,
   isStartResponse,
 } from './logic/guards.ts';
@@ -235,6 +239,12 @@ export const saveSoundChoice = (muted: boolean): Promise<SoundResponse> => {
   return request('/api/sound', isSoundResponse, body);
 };
 
+/** Hides the player from every leaderboard, or shows them again. Refused when logged out. */
+export const saveHiddenChoice = (hidden: boolean): Promise<HiddenResponse> => {
+  const body: HiddenRequest = { hidden };
+  return request('/api/leaderboard/hidden', isHiddenResponse, body);
+};
+
 /** The puzzles the player has finished, newest first. */
 export const getCollection = (): Promise<CollectionResponse> =>
   request('/api/collection', isCollectionResponse);
@@ -254,10 +264,8 @@ export const getCollectionResults = (
 export const adminReset = (): Promise<AdminResponse> =>
   request('/api/admin/reset', isAdminResponse, {});
 
-/** Adds made-up finished puzzles to the player's own collection. */
-export const adminAddSampleHistory = (): Promise<AdminResponse> =>
-  request('/api/admin/sample-history', isAdminResponse, {});
-
-/** Removes the made-up finished puzzles again. */
-export const adminClearSampleHistory = (): Promise<AdminResponse> =>
-  request('/api/admin/clear-sample-history', isAdminResponse, {});
+/** Removes everything stored for the named player. It cannot be undone. */
+export const adminRemovePlayer = (username: string): Promise<AdminResponse> => {
+  const body: RemovePlayerRequest = { username };
+  return request('/api/admin/remove-player', isAdminResponse, body);
+};

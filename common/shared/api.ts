@@ -32,6 +32,11 @@ export type LeaderboardEntry = {
   isMe: boolean;
   /** The player's snoovatar image URL (https), or null when they have none or it is not known. */
   avatarUrl: string | null;
+  /**
+   * True for a player who has hidden themselves. Unless the row is the viewer's own, its
+   * `username` is then "Hidden player" and its `avatarUrl` null.
+   */
+  hidden: boolean;
 };
 
 /**
@@ -345,6 +350,21 @@ export type SoundResponse = {
 };
 
 /**
+ * POST /api/leaderboard/hidden
+ * Hides the player's name on every leaderboard (`true`) or shows it again (`false`). Their rows
+ * stay, with their place and time; other players are sent them as "Hidden player" with no
+ * avatar. Needs a login.
+ */
+export type HiddenRequest = {
+  hidden: boolean;
+};
+
+export type HiddenResponse = {
+  status: 'ok';
+  hidden: boolean;
+};
+
+/**
  * POST /api/client-error
  * Reports a problem in the player's browser so that it reaches the server's log: `where` is the
  * kind (`render`, `window`, `promise`, `response`), `message` what went wrong and `stack` the
@@ -357,15 +377,20 @@ export type ClientErrorRequest = {
 };
 
 /**
- * POST /api/admin/reset, POST /api/admin/sample-history, POST /api/admin/clear-sample-history
- * The in-app admin tools, each acting on the caller's own data only. Anyone who is not an admin
- * (see InitResponse.admin) gets HTTP 401 `unauthorized`.
+ * POST /api/admin/reset, POST /api/admin/remove-player
+ * The in-app admin tools. Anyone who is not an admin (see InitResponse.admin) gets HTTP 401
+ * `unauthorized`.
  * - `reset` removes the caller's attempt on this post's puzzle, as the moderator menu item does.
- * - `sample-history` adds made-up finished puzzles to the caller's collection, on the days before
- *   the first puzzle (numbers 0 and below), so the collection can be seen full. They are in no
- *   leaderboard and no statistic. Safe to repeat.
- * - `clear-sample-history` removes them again.
+ * - `remove-player` takes a RemovePlayerRequest and removes everything stored for that player,
+ *   as happens when a Reddit account is deleted: their times stay on the leaderboards as
+ *   "[deleted]". It answers HTTP 404 `not_found` when no player and no Reddit user has the
+ *   name. It cannot be undone.
  */
+export type RemovePlayerRequest = {
+  /** The player's username, with or without a leading `u/`. Case does not matter. */
+  username: string;
+};
+
 export type AdminResponse = {
   status: 'ok';
 };

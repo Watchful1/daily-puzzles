@@ -66,6 +66,12 @@ const appActions: AppActions = {
   getAvatarUrl: (username) => Promise.resolve(localAvatarUrl(username)),
   userExists: (username) =>
     Promise.resolve(!username.toLowerCase().startsWith('nobody')),
+  getUserId: (username) =>
+    Promise.resolve(
+      username.toLowerCase().startsWith('nobody')
+        ? null
+        : `t2_${username.toLowerCase()}`
+    ),
   accountExists: () => Promise.resolve(true),
 };
 

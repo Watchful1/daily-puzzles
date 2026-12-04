@@ -10,6 +10,7 @@ import type {
   CollectionResultsResponse,
   ErrorResponse,
   GuessResponse,
+  HiddenResponse,
   InitResponse,
   JoinResponse,
   LeaderboardResponse,
@@ -17,7 +18,7 @@ import type {
   SoundResponse,
   StartResponse,
 } from '../../shared/api.ts';
-import { addSampleHistory, clearSampleHistory, resetAttempt } from './admin.ts';
+import { removePlayer, resetAttempt } from './admin.ts';
 import { getCollection, getCollectionResults } from './collection.ts';
 import {
   getInit,
@@ -30,7 +31,13 @@ import { MAX_RAW_MESSAGE_LENGTH } from './constants.ts';
 import { parseChallengeBody, parseGuessBody, parseShareBody } from './parse.ts';
 import { resolvePuzzle } from './puzzles.ts';
 import type { UserActions } from './redditActions.ts';
-import { joinSubreddit, saveSoundChoice, sendChallenge } from './social.ts';
+import {
+  joinSubreddit,
+  saveLeaderboardChoice,
+  saveSoundChoice,
+  sendChallenge,
+} from './social.ts';
+import { normalizeUsername } from '../../shared/format.ts';
 import { isRecord } from '../../shared/guards.ts';
 import { fail, isAdmin } from './types.ts';
 import { logError, logEvent } from './log.ts';
@@ -63,8 +70,9 @@ const errorBody = (
     ? { status: 'error', code, message }
     : { status: 'error', code, message, detail };
 
-const isFailure = (value: PostRequest | Failure): value is Failure =>
-  'ok' in value;
+const isFailure = (
+  value: PostRequest | { target?: string } | Failure
+): value is Failure => 'ok' in value;
 
 /** Who and what each request is about, once known, for its log lines. */
 const subjects = new WeakMap<Context, LogFields>();
@@ -340,6 +348,30 @@ export const createApi = (
     }
   });
 
+  api.post('/leaderboard/hidden', async (c) => {
+    try {
+      const scope = await resolve(c);
+      const request = await readRequest(c, scope);
+      if (isFailure(request)) return failed(c, request);
+      const body: unknown = await c.req.json().catch(() => null);
+      if (!isRecord(body) || typeof body['hidden'] !== 'boolean') {
+        return failed(
+          c,
+          fail(400, 'bad_request', 'Send { "hidden": boolean }')
+        );
+      }
+      const result = await saveLeaderboardChoice(scope.deps, {
+        player: request.player,
+        hidden: body['hidden'],
+      });
+      if (!result.ok) return failed(c, result);
+      logEvent('leaderboard_hidden', { ...about(c), hidden: body['hidden'] });
+      return c.json<HiddenResponse>(result.value);
+    } catch (error) {
+      return serverError(c, 'Leaderboard choice', error);
+    }
+  });
+
   // A crash or an unexpected answer in the player's browser, sent so that it reaches the logs.
   // It always answers 200 and never needs a puzzle or a login.
   api.post('/client-error', async (c) => {
@@ -365,11 +397,17 @@ export const createApi = (
     return c.json({ status: 'ok' });
   });
 
-  // The in-app admin tools: each acts on the caller's own data, for admins only.
+  // The in-app admin tools, for admins only. `act` gets the request's JSON body and may refuse
+  // the request; `target` in the log line is the player a tool acted on, when not the caller.
   const adminRoute = (
     path: string,
     what: string,
-    act: (deps: Deps, puzzle: PuzzleRef, player: Player) => Promise<unknown>
+    act: (
+      deps: Deps,
+      puzzle: PuzzleRef,
+      player: Player,
+      body: unknown
+    ) => Promise<Failure | { target?: string }>
   ) => {
     api.post(path, async (c) => {
       try {
@@ -380,26 +418,38 @@ export const createApi = (
         if (player === null || !isAdmin(scope.deps, player)) {
           return failed(c, fail(401, 'unauthorized', 'Admins only'));
         }
-        await act(scope.deps, request.puzzle, player);
-        logEvent('admin', { ...about(c), what });
+        const body: unknown = await c.req.json().catch(() => null);
+        const done = await act(scope.deps, request.puzzle, player, body);
+        if (isFailure(done)) return failed(c, done);
+        logEvent('admin', { ...about(c), what, target: done.target });
         return c.json<AdminResponse>({ status: 'ok' });
       } catch (error) {
         return serverError(c, what, error);
       }
     });
   };
-  adminRoute('/admin/reset', 'Admin reset', (deps, puzzle, player) =>
-    resetAttempt(deps, puzzle, player.id)
-  );
+  adminRoute('/admin/reset', 'Admin reset', async (deps, puzzle, player) => {
+    await resetAttempt(deps, puzzle, player.id);
+    return {};
+  });
   adminRoute(
-    '/admin/sample-history',
-    'Admin sample history',
-    (deps, puzzle, player) => addSampleHistory(deps, puzzle, player.id)
-  );
-  adminRoute(
-    '/admin/clear-sample-history',
-    'Admin clear sample history',
-    (deps, _puzzle, player) => clearSampleHistory(deps, player.id)
+    '/admin/remove-player',
+    'Admin remove player',
+    async (deps, _puzzle, _player, body) => {
+      const raw = isRecord(body) ? body['username'] : undefined;
+      const username = typeof raw === 'string' ? normalizeUsername(raw) : null;
+      if (username === null) {
+        return fail(400, 'bad_request', 'Send { "username": string }');
+      }
+      if (!(await removePlayer(deps, username))) {
+        return fail(
+          404,
+          'not_found',
+          `No player or Reddit user called ${username}`
+        );
+      }
+      return { target: username };
+    }
   );
 
   return api;

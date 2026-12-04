@@ -83,6 +83,8 @@ export const createAppActions = (app: AppInfo): AppActions => ({
   },
   userExists: async (username) =>
     (await reddit.getUserByUsername(username)) !== undefined,
+  getUserId: async (username) =>
+    (await reddit.getUserByUsername(username))?.id ?? null,
   accountExists: async (userId) => {
     if (!isT2(userId)) throw new Error(`Not a user id: ${userId}`);
     return (await reddit.getUserById(userId)) !== undefined;

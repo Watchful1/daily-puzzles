@@ -170,6 +170,7 @@ const leaderboardEntry = objectWith<LeaderboardEntry>({
   timeMs: isNumber,
   isMe: isBoolean,
   avatarUrl: nullable(isString),
+  hidden: isBoolean,
 });
 const histogram = objectWith<Histogram>({
   bucketMs: isInteger,

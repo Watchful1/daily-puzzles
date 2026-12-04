@@ -12,13 +12,13 @@ export type LeaderboardState =
  * Loads the leaderboard, with a retry, and again whenever `refreshKey` changes (the number of
  * finishers, so new finishers show up); the rows already shown stay until the new ones arrive. The
  * leaderboard can lag the completion by a moment, so a missing player row is filled in from the
- * known result.
+ * known result. The third value reads it again without clearing the rows.
  */
 export const useLeaderboard = (
   result: ResultData,
   username: string | null,
   refreshKey: number
-): [LeaderboardState, () => void] => {
+): [LeaderboardState, () => void, () => void] => {
   const [load, setLoad] = useState<LeaderboardState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -47,6 +47,9 @@ export const useLeaderboard = (
     setAttempt((n) => n + 1);
   }, []);
 
+  // Reads the leaderboard again while the rows already shown stay in place.
+  const refresh = useCallback(() => setAttempt((n) => n + 1), []);
+
   if (
     load.status === 'ready' &&
     load.board.me === null &&
@@ -64,11 +67,13 @@ export const useLeaderboard = (
             timeMs: result.timeMs,
             isMe: true,
             avatarUrl: null,
+            hidden: false,
           },
         },
       },
       retry,
+      refresh,
     ];
   }
-  return [load, retry];
+  return [load, retry, refresh];
 };

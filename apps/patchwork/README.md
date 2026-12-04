@@ -17,7 +17,7 @@ A short animated tutorial plays the first time, and again when you tap How to pl
 ## What the app does in a subreddit
 
 - **Daily post.** A new puzzle is posted at 10:00 UTC, with a pinned comment for sharing times.
-- **Leaderboard.** The 50 fastest players. It opens at your own position.
+- **Leaderboard.** The 50 fastest players. It opens at your own position. Hide on your own row replaces your name with "Hidden player" for everyone else; your time stays listed.
 - **Quilts.** Every puzzle you finish leaves a quilt of your rows in the order you found them. The Quilts tab shows them all, and tapping one opens that day's post.
 - **Streaks.** A streak counts the puzzles in a row you finished before the next was posted.
 - **Comment my result.** Posts your time, rank and a coloured square per row as a reply to the pinned comment. You see the exact text and confirm first.
@@ -36,8 +36,8 @@ In the subreddit's app storage, for each player:
 - Stats: puzzles finished, fastest time, current and best streak.
 - The address of their Reddit avatar, to show beside their name.
 - Challenges sent and received, with both times.
-- Whether they shared a result, joined through the app, or turned the sounds off.
+- Whether they shared a result, joined through the app, turned the sounds off, or hid their name on the leaderboards.
 
-When a Reddit account has been deleted for 14 days, the app removes that account's data. Leaderboard entries stay, with the name shown as "[deleted]".
+When a Reddit account has been deleted for 14 days, the app removes that account's data. Leaderboard entries stay, with the name shown as "[deleted]". To have your data removed without deleting your account, message the moderators of r/DailyPatchwork.
 
 The app sends anonymous usage events to Reddit through Devvit Journeys, and logs errors from the game so they can be fixed. It shares no data outside Reddit.

@@ -17,7 +17,13 @@ import { Avatar } from './Avatar.tsx';
 import { Button } from './Button.tsx';
 import { HistogramChart } from './HistogramChart.tsx';
 
-const Row = ({ entry }: { entry: LeaderboardEntry }) => (
+type RowProps = {
+  entry: LeaderboardEntry;
+  /** Hides the player's name on their row from everyone else, or shows it again. */
+  onHide?: ((hidden: boolean) => void) | undefined;
+};
+
+const Row = ({ entry, onHide }: RowProps) => (
   <li
     className={`flex h-7 items-center gap-2 px-3 text-sm ${entry.isMe ? 'bg-accent/15 font-bold' : ''}`}
   >
@@ -26,21 +32,59 @@ const Row = ({ entry }: { entry: LeaderboardEntry }) => (
     </span>
     <Avatar url={entry.avatarUrl} name={entry.username} />
     <span className="flex min-w-0 flex-1 gap-1">
-      <span className="min-w-0 truncate">{entry.username}</span>
-      {entry.isMe && <span className="shrink-0">(you)</span>}
+      <span
+        className={`min-w-0 truncate ${entry.hidden && !entry.isMe ? 'text-muted italic' : ''}`}
+      >
+        {entry.username}
+      </span>
+      {entry.isMe && (
+        <span className="shrink-0">
+          {entry.hidden ? '(you, hidden)' : '(you)'}
+        </span>
+      )}
     </span>
+    {entry.isMe && onHide !== undefined && (
+      <button
+        type="button"
+        className="shrink-0 cursor-pointer text-xs font-medium text-muted underline underline-offset-2 hover:text-ink"
+        title={
+          entry.hidden
+            ? 'Others see this row as Hidden player. Show your name again.'
+            : 'Hide your name on the leaderboards. Your time stays.'
+        }
+        aria-label={
+          entry.hidden
+            ? 'Show my name on the leaderboard'
+            : 'Hide my name on the leaderboard'
+        }
+        onClick={() => onHide(!entry.hidden)}
+      >
+        {entry.hidden ? 'Show' : 'Hide'}
+      </button>
+    )}
     <span className="shrink-0 tabular-nums">{formatTime(entry.timeMs)}</span>
   </li>
 );
 
-type LeaderboardPanelProps = { load: LeaderboardState; onRetry: () => void };
+type LeaderboardPanelProps = {
+  load: LeaderboardState;
+  onRetry: () => void;
+  /** Given for a logged-in player: hides their name from the other players, or shows it again. */
+  onHide?: ((hidden: boolean) => void) | undefined;
+};
 
 /**
  * The fastest players with the player's own row pinned. It fills the space it is given and
  * never scrolls: when the rows do not fit, Prev and Next page through them, starting on the
  * page that lists the player. The pager says how many are listed when there are more finishers.
+ * The player's own row has a Hide button: other players then see that row, on every
+ * leaderboard, as "Hidden player" with no avatar.
  */
-export const LeaderboardPanel = ({ load, onRetry }: LeaderboardPanelProps) => {
+export const LeaderboardPanel = ({
+  load,
+  onRetry,
+  onHide,
+}: LeaderboardPanelProps) => {
   const [setArea, area] = useElementSize();
   // Null until the player turns a page: the page that lists them shows first.
   const [page, setPage] = useState<number | null>(null);
@@ -82,12 +126,12 @@ export const LeaderboardPanel = ({ load, onRetry }: LeaderboardPanelProps) => {
         <>
           <ol>
             {rows.map((entry) => (
-              <Row key={entry.rank} entry={entry} />
+              <Row key={entry.rank} entry={entry} onHide={onHide} />
             ))}
           </ol>
           {pinned !== null && (
             <ol className="border-t border-line">
-              <Row entry={pinned} />
+              <Row entry={pinned} onHide={onHide} />
             </ol>
           )}
           {pageCount > 1 && (

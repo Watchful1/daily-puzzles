@@ -4,7 +4,6 @@ import { cardFromId } from '../../../../common/shared/cards.ts';
 import { FINISH_WAVE } from '../../../../common/client/sound.ts';
 import { QuiltBlock } from './QuiltBlock.tsx';
 import { rowPlace } from './quiltLayout.ts';
-import { usePatternChoice } from './patternChoice.ts';
 import { quiltingPattern, quiltingThreads } from './quilting.ts';
 
 /** How tall one slice of the quilt is, in px: thin enough that the wave reads as cloth. */
@@ -38,13 +37,12 @@ export const QuiltWave = ({
   start,
 }: QuiltWaveProps) => {
   const id = useId().replace(/[^A-Za-z0-9_-]/g, '');
-  const chosen = usePatternChoice();
   const lines = rows.length / (cols / 3);
   const inner = { width: cols * block, height: lines * block };
   const width = inner.width + 2 * binding;
   const height = inner.height + 2 * binding;
   const stitches = quiltingThreads(
-    chosen.pattern ?? quiltingPattern(rows),
+    quiltingPattern(rows),
     inner.width,
     inner.height,
     block

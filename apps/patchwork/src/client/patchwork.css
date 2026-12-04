@@ -252,39 +252,6 @@
   }
 }
 
-/*
- * The tile flick: each strip of the finished quilt, blocks and stitches, rises towards the viewer
- * and settles, one after the other, so a wave runs along the quilt. The delays are set inline.
- */
-.quilting-strip {
-  position: absolute;
-  z-index: 2;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.quilt-wave {
-  animation: quilt-wave 0.34s ease-in-out backwards;
-}
-
-.quilt-block.quilt-wave {
-  position: relative;
-}
-
-@keyframes quilt-wave {
-  0%,
-  100% {
-    translate: 0 0;
-    scale: 1;
-    filter: none;
-  }
-  45% {
-    translate: 0 -5px;
-    scale: 1.12;
-    filter: brightness(1.12) drop-shadow(0 7px 5px rgba(0, 0, 0, 0.35));
-  }
-}
-
 /* The stitches are a hint on a finished quilt, and bright while they are sewn and just after. */
 .quilting-thread {
   opacity: 0.3;
@@ -568,39 +535,6 @@
   }
 }
 
-/* The admin tool for trying quilting patterns. */
-.pattern-picker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.pattern-picker legend {
-  padding: 0 0 2px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.pattern-picker button {
-  min-height: 28px;
-  padding: 0 6px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--panel);
-  color: var(--ink);
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.pattern-picker button[aria-pressed='true'] {
-  border-color: var(--ink);
-  font-weight: 700;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .patch-btn {
     transition: none;
@@ -611,7 +545,6 @@
   }
   .quilt[data-live='true'] .quilt-row.slot-in,
   .quilting-thread[data-sewn='true'],
-  .quilt-wave,
   .quilt-under-flick,
   .quilting-run {
     animation: none;

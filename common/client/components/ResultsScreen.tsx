@@ -7,7 +7,7 @@ import type {
   TernIds,
 } from '../../shared/api.ts';
 import { formatPuzzleDate } from '../../shared/format.ts';
-import { joinSubreddit } from '../api.ts';
+import { errorMessage, joinSubreddit, saveHiddenChoice } from '../api.ts';
 import { openPost } from '../devvit.ts';
 import { useApp } from '../hooks/useApp.ts';
 import { useElementSize } from '../hooks/useElementSize.ts';
@@ -232,7 +232,7 @@ export const ResultsScreen = ({
   const [shareRefused, setShareRefused] = useState(false);
   const [join, setJoin] = useState<JoinState>('idle');
   const [announcement, setAnnouncement] = useState('');
-  const [leaderboard, retryLeaderboard] = useLeaderboard(
+  const [leaderboard, retryLeaderboard, refreshLeaderboard] = useLeaderboard(
     result,
     username,
     result.totalPlayers ?? 0
@@ -368,8 +368,25 @@ export const ResultsScreen = ({
       onNeed={needResults}
     />
   );
+  const hideOnLeaderboard = (hidden: boolean) => {
+    saveHiddenChoice(hidden).then(
+      () => {
+        setAnnouncement(
+          hidden
+            ? 'Your name is hidden on the leaderboards. Others see Hidden player.'
+            : 'You are shown on the leaderboards again.'
+        );
+        refreshLeaderboard();
+      },
+      (error: unknown) => setAnnouncement(errorMessage(error))
+    );
+  };
   const leaderboardView = (
-    <LeaderboardPanel load={leaderboard} onRetry={retryLeaderboard} />
+    <LeaderboardPanel
+      load={leaderboard}
+      onRetry={retryLeaderboard}
+      onHide={username === null ? undefined : hideOnLeaderboard}
+    />
   );
   const collectionView =
     collected === undefined ? null : (

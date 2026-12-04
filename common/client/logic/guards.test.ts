@@ -213,9 +213,23 @@ void test('standing is a percentile and a histogram, either of which may be null
 void test('a leaderboard needs its standing', () => {
   const board = {
     top: [
-      { rank: 1, username: 'a', timeMs: 5000, isMe: true, avatarUrl: null },
+      {
+        rank: 1,
+        username: 'a',
+        timeMs: 5000,
+        isMe: true,
+        avatarUrl: null,
+        hidden: false,
+      },
     ],
-    me: { rank: 1, username: 'a', timeMs: 5000, isMe: true, avatarUrl: null },
+    me: {
+      rank: 1,
+      username: 'a',
+      timeMs: 5000,
+      isMe: true,
+      avatarUrl: null,
+      hidden: false,
+    },
     totalPlayers: 1,
     standing: { percentile: null, histogram: null },
   };
@@ -329,7 +343,16 @@ void test('avatarUrl is a string or null on every place that carries it, and req
   assert.equal(isInitResponse(withAvatar(5)), false);
 
   const board = (avatarUrl: unknown) => ({
-    top: [{ rank: 1, username: 'a', timeMs: 5000, isMe: true, avatarUrl }],
+    top: [
+      {
+        rank: 1,
+        username: 'a',
+        timeMs: 5000,
+        isMe: true,
+        avatarUrl,
+        hidden: false,
+      },
+    ],
     me: null,
     totalPlayers: 1,
     standing: { percentile: null, histogram: null },

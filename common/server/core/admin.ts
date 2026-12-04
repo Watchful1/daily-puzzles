@@ -14,9 +14,11 @@ import {
   attemptKey,
   doneKey,
   leaderboardKey,
+  nameIdsKey,
   namesKey,
   statsKey,
 } from './keys.ts';
+import { deleteUserData } from './userData.ts';
 import type { StoreOp } from './store.ts';
 import type { Deps, PuzzleRef } from './types.ts';
 
@@ -220,4 +222,22 @@ export const clearSampleHistory = async (
     samples.map((entry) => entry.member)
   );
   return samples.length;
+};
+
+/**
+ * Removes everything stored for the player with this username, as the sweep does for a deleted
+ * Reddit account: their times stay on the leaderboards as "[deleted]". A player who has finished
+ * a puzzle is found by the name stored then; anyone else is looked up on Reddit, since nothing
+ * of theirs is stored under a name. Returns false when neither knows the name.
+ */
+export const removePlayer = async (
+  deps: Deps,
+  username: string
+): Promise<boolean> => {
+  const userId =
+    (await deps.store.hGet(nameIdsKey, username.toLowerCase())) ??
+    (await deps.reddit.getUserId(username));
+  if (userId === null) return false;
+  await deleteUserData(deps, userId);
+  return true;
 };

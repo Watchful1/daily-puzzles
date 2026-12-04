@@ -19,7 +19,7 @@ import {
 import type { StoredChallenge } from './challenges.ts';
 import { readAttempt } from './game.ts';
 import type { MessageInput } from './game.ts';
-import { joinedKey, mutedKey } from './keys.ts';
+import { hiddenKey, joinedKey, mutedKey } from './keys.ts';
 import { logError } from './log.ts';
 import type { UserActions } from './redditActions.ts';
 import { MAX_CHALLENGES_PER_PUZZLE } from '../../shared/constants.ts';
@@ -228,4 +228,19 @@ export const saveSoundChoice = async (
   if (!player) return fail(401, 'unauthorized', 'Log in to save this');
   await deps.store.hSet(mutedKey, { [player.id]: input.muted ? '1' : '0' });
   return succeed({ status: 'ok' });
+};
+
+/**
+ * Hides the player's name on every leaderboard, or shows it again. Their rows stay, with their
+ * place and time; other players are sent them as "Hidden player" with no avatar.
+ */
+export const saveLeaderboardChoice = async (
+  deps: Deps,
+  input: { player: Player | null; hidden: boolean }
+): Promise<Result<{ status: 'ok'; hidden: boolean }>> => {
+  const { player } = input;
+  if (!player) return fail(401, 'unauthorized', 'Log in to save this');
+  if (input.hidden) await deps.store.hSet(hiddenKey, { [player.id]: '1' });
+  else await deps.store.hDel(hiddenKey, [player.id]);
+  return succeed({ status: 'ok', hidden: input.hidden });
 };

@@ -108,6 +108,7 @@ const entry = (rank: number, isMe = false): LeaderboardEntry => ({
   rank,
   username: `u${rank}`,
   timeMs: rank * 1000,
+  hidden: false,
   isMe,
   avatarUrl: null,
 });

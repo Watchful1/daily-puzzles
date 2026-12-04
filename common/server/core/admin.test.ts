@@ -3,11 +3,17 @@ import { test } from 'node:test';
 import type { TernIds } from '../../shared/api.ts';
 import { findTerns, ternKey } from '../../shared/cards.ts';
 import { generateBoard } from '../../shared/puzzle.ts';
-import { addSampleHistory, clearSampleHistory, resetAttempt } from './admin.ts';
+import {
+  addSampleHistory,
+  clearSampleHistory,
+  removePlayer,
+  resetAttempt,
+} from './admin.ts';
 import { getCollection, getCollectionResults } from './collection.ts';
 import { getInit, getLeaderboard, startAttempt, submitGuess } from './game.ts';
 import {
   attemptKey,
+  datesKey,
   doneKey,
   leaderboardKey,
   metaKey,
@@ -357,5 +363,41 @@ void test('sample history fills the days before the first puzzle and nothing els
   assert.deepEqual(
     left.puzzles.map((puzzle) => puzzle.number),
     [3]
+  );
+});
+
+void test('removing a player by name clears their data and keeps their time', async () => {
+  const env = setup(3);
+  await finish(env, alice, puzzleFor(3), 40_000);
+  await finish(env, bob, puzzleFor(3), 50_000);
+  await env.store.hSet(datesKey, { '3': puzzleFor(3).date });
+  // Carol has started and not finished, so no name is stored for her.
+  await startAttempt(env.deps, { player: carol, puzzle: puzzleFor(3) });
+
+  env.app.missingUsers.add('nobody_here');
+  assert.equal(await removePlayer(env.deps, 'nobody_here'), false);
+
+  assert.equal(await removePlayer(env.deps, 'ALICE'), true);
+  assert.deepEqual(
+    await env.store.hGetAll(attemptKey(puzzleFor(3).date, alice.id)),
+    {}
+  );
+  assert.deepEqual(await env.store.hGetAll(statsKey(alice.id)), {});
+  const board = await getLeaderboard(env.deps, {
+    player: bob,
+    puzzle: puzzleFor(3),
+  });
+  assert.deepEqual(
+    board.top.map((entry) => [entry.username, entry.timeMs]),
+    [
+      ['[deleted]', 40_000],
+      ['bob', 50_000],
+    ]
+  );
+
+  assert.equal(await removePlayer(env.deps, 'carol'), true);
+  assert.deepEqual(
+    await env.store.hGetAll(attemptKey(puzzleFor(3).date, carol.id)),
+    {}
   );
 });

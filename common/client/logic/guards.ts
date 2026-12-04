@@ -8,6 +8,7 @@ import type {
   ErrorCode,
   ErrorResponse,
   GuessResponse,
+  HiddenResponse,
   GuessResult,
   InitResponse,
   JoinResponse,
@@ -120,7 +121,8 @@ const isEntry = (value: unknown): boolean =>
   typeof value['username'] === 'string' &&
   isAvatarUrl(value['avatarUrl']) &&
   isNumber(value['timeMs']) &&
-  typeof value['isMe'] === 'boolean';
+  typeof value['isMe'] === 'boolean' &&
+  typeof value['hidden'] === 'boolean';
 
 const isAttempt = (value: unknown): boolean => {
   if (!isRecord(value)) return false;
@@ -220,6 +222,13 @@ export const isJoinResponse: Guard<JoinResponse> = (
 export const isSoundResponse: Guard<SoundResponse> = (
   value
 ): value is SoundResponse => isRecord(value) && value['status'] === 'ok';
+
+export const isHiddenResponse: Guard<HiddenResponse> = (
+  value
+): value is HiddenResponse =>
+  isRecord(value) &&
+  value['status'] === 'ok' &&
+  typeof value['hidden'] === 'boolean';
 
 export const isAdminResponse: Guard<AdminResponse> = (
   value

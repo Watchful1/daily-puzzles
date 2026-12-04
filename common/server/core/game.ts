@@ -36,6 +36,7 @@ import {
   attemptKey,
   doneKey,
   joinedKey,
+  hiddenKey,
   mutedKey,
   leaderboardKey,
   nameIdsKey,
@@ -64,6 +65,8 @@ import { isAdmin } from './types.ts';
 import type { Deps, Failure, Player, PuzzleRef, Result } from './types.ts';
 
 const DELETED_NAME = '[deleted]';
+/** The name other players are sent for a player who has hidden themselves. Not a Reddit username. */
+const HIDDEN_NAME = 'Hidden player';
 
 export type StoredAttempt = {
   startedAt: number;
@@ -700,17 +703,32 @@ export const getLeaderboard = async (
     store.zCard(key),
   ]);
   const members = lowest.map((entry) => entry.member);
-  const [names, avatars] = await Promise.all([
+  const [names, avatars, hidden, hideMe] = await Promise.all([
     store.hMGet(namesKey, members),
     readAvatars(deps, members),
+    members.length === 0
+      ? Promise.resolve([])
+      : store.hMGet(hiddenKey, members),
+    player === null
+      ? Promise.resolve(undefined)
+      : store.hGet(hiddenKey, player.id),
   ]);
-  const top: LeaderboardEntry[] = lowest.map((entry, index) => ({
-    rank: index + 1,
-    username: names[index] ?? DELETED_NAME,
-    timeMs: scoreTimeMs(entry.score),
-    isMe: player !== null && entry.member === player.id,
-    avatarUrl: avatars[index] ?? null,
-  }));
+  const iAmHidden = hideMe !== undefined;
+  // A player who has hidden themselves keeps their row, place and time. Everyone but them is
+  // sent the row without their name and avatar.
+  const top: LeaderboardEntry[] = lowest.map((entry, index) => {
+    const isMe = player !== null && entry.member === player.id;
+    const isHidden = hidden[index] !== undefined;
+    const nameless = isHidden && !isMe;
+    return {
+      rank: index + 1,
+      username: nameless ? HIDDEN_NAME : (names[index] ?? DELETED_NAME),
+      timeMs: scoreTimeMs(entry.score),
+      isMe,
+      avatarUrl: nameless ? null : (avatars[index] ?? null),
+      hidden: isHidden,
+    };
+  });
 
   let me: LeaderboardEntry | null = null;
   if (player) {
@@ -725,6 +743,7 @@ export const getLeaderboard = async (
         timeMs: scoreTimeMs(score),
         isMe: true,
         avatarUrl: (await readAvatars(deps, [player.id]))[0] ?? null,
+        hidden: iAmHidden,
       };
     }
   }

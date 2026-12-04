@@ -8,6 +8,7 @@ import {
   doneKey,
   goneKey,
   joinedKey,
+  hiddenKey,
   mutedKey,
   leaderboardKey,
   nameIdsKey,
@@ -94,6 +95,7 @@ export const deleteUserData = async (
   await store.hDel(avatarsKey, [userId]);
   await store.hDel(joinedKey, [userId]);
   await store.hDel(mutedKey, [userId]);
+  await store.hDel(hiddenKey, [userId]);
   await store.hDel(playersKey, [userId]);
   await store.hDel(goneKey, [userId]);
   await store.hDel(namesKey, [userId]);

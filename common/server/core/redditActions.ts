@@ -21,6 +21,11 @@ export type AppActions = {
   /** True if a Reddit user of that name exists (not suspended or deleted). Throws if Reddit cannot say. */
   userExists: (username: string) => Promise<boolean>;
   /**
+   * The id (t2_...) of the Reddit account of that name, or null if there is none (or it is
+   * suspended or deleted). Throws if Reddit cannot say.
+   */
+  getUserId: (username: string) => Promise<string | null>;
+  /**
    * True if Reddit has an account with this id (t2_...). False for a deleted account and also
    * for a suspended one, which Reddit does not tell apart. Throws if Reddit cannot say.
    * The sweep for deleted accounts removes a player's data once this has stayed false.
