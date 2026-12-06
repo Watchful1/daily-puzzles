@@ -23,7 +23,7 @@ import {
 } from '../logic/walkthroughDone.ts';
 import { reportAppReady, reportJourneyEvent } from '../telemetry.ts';
 import { AdminPanel } from './AdminPanel.tsx';
-import { HowToPlay } from './HowToPlay.tsx';
+import { Rules } from './Rules.tsx';
 import { Modal } from './Modal.tsx';
 import { PlaySession } from './PlaySession.tsx';
 import { ReadyScreen } from './ReadyScreen.tsx';
@@ -243,8 +243,8 @@ export const GameRoot = ({
         />
       )}
       {howTo && (
-        <Modal title="How to play" onClose={() => setHowTo(false)}>
-          <HowToPlay onClose={() => setHowTo(false)} />
+        <Modal title="Rules" onClose={() => setHowTo(false)}>
+          <Rules onClose={() => setHowTo(false)} />
         </Modal>
       )}
     </>

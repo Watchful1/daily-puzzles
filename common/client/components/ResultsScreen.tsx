@@ -183,7 +183,7 @@ const narrowTabs = (
 
 /**
  * The results screen. It never scrolls. One card shows the result, and the one main action is
- * "Share my result"; "Challenge a friend" and "Join" are quieter, "Practice" and "How to play"
+ * "Share my result"; "Challenge a friend" and "Join" are quieter, "Practice" and "Rules"
  * quieter still. A logged-out visitor's main action is to log in instead. The six terns and the leaderboard are tabs next to the card, and a wide web
  * view keeps the card beside them.
  */
@@ -334,7 +334,7 @@ export const ResultsScreen = ({
           Practice (unranked)
         </Button>
         <Button variant="text" size="text" onClick={onHowTo}>
-          How to play
+          Rules
         </Button>
       </div>
     </div>

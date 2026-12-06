@@ -25,6 +25,7 @@ import {
   stageHint,
 } from '../logic/walkthrough.ts';
 import { Button } from './Button.tsx';
+import { Marked } from './Marked.tsx';
 import { PlayArea } from './GameView.tsx';
 import { ItemView } from './ItemView.tsx';
 import { MuteButton } from './MuteButton.tsx';
@@ -51,21 +52,6 @@ const AUTO_PICK_MS = 550;
 const ANSWER_SHOWN_MS = 450;
 
 const TONES = { info: 'text-ink', good: 'text-ok', bad: 'text-bad' };
-/**
- * The coach's words, with the ones between `**` marks bold and in the colour of the coach's
- * tone.
- */
-const Marked = ({ text, className }: { text: string; className: string }) =>
-  text.split('**').map((part, i) =>
-    i % 2 === 1 ? (
-      <strong key={i} className={`font-bold ${className}`}>
-        {part}
-      </strong>
-    ) : (
-      part
-    )
-  );
-
 const MARKS: Record<CoachLine['kind'], string> = {
   pass: '✓',
   fail: '✗',
@@ -301,7 +287,9 @@ const WalkthroughRun = ({
           </p>
           <ul className="flex min-h-0 flex-1 list-disc flex-col gap-1 overflow-y-auto pl-5 text-sm leading-snug [@media(max-height:399px)]:gap-0.5 [@media(max-height:399px)]:text-[0.6875rem] [@media(max-height:399px)]:leading-tight [@media(min-height:400px)]:gap-1.5">
             {rulesSummary(words).map((rule) => (
-              <li key={rule}>{rule}</li>
+              <li key={rule}>
+                <Marked text={rule} />
+              </li>
             ))}
           </ul>
           <div className="flex justify-end gap-2">

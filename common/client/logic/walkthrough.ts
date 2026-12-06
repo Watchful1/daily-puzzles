@@ -1190,18 +1190,27 @@ export const coachFor = (
   };
 };
 
-/** The written rules, as short lines for the walkthrough's last page. */
-export const rulesSummary = ({ app, look }: CoachWords): string[] => {
+/**
+ * The written rules as short lines, for the Rules dialog and the walkthrough's last page, with
+ * `**` marks round the words to make bold.
+ */
+export const rulesSummary = ({
+  app,
+  look,
+}: {
+  app: AppInfo;
+  look: Look;
+}): string[] => {
   const features = shownProperties(app).map(
     (property) => `the ${look.labels[property].toLowerCase()}`
   );
   const list = `${features.slice(0, -1).join(', ')} and ${features.at(-1) ?? ''}`;
   return [
-    `There are six ${app.matches} in the twelve ${look.nouns}. Find them all as fast as you can.`,
-    `A ${app.match} is three ${look.nouns} where ${list} are each all the same or all different.`,
+    `There are **six ${app.matches}** in the twelve ${look.nouns}. Find them all as fast as you can.`,
+    `A ${app.match} is three ${look.nouns} where ${list} are each **all the same or all different**.`,
     `If any feature has two alike and one different, it isn't a ${app.match}.`,
-    `A ${look.noun} can be in more than one ${app.match}.`,
-    `A wrong guess costs nothing. A hint adds ${HINT_PENALTY_MS / 1000} seconds to your time.`,
+    `A ${look.noun} can be in **more than one** ${app.match}.`,
+    `A wrong guess costs nothing. A **hint** adds ${HINT_PENALTY_MS / 1000} seconds to your time.`,
     `The timer starts when you press Play and keeps running if you leave.`,
   ];
 };

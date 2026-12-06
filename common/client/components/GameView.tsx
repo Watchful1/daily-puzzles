@@ -150,16 +150,16 @@ export const GameView = ({
           {headerAction}
           {hint !== undefined && !state.finished && <HintButton {...hint} />}
           <MuteButton />
-          <Button size="compact" onClick={onHowTo} aria-label="How to play">
+          <Button size="compact" onClick={onHowTo} aria-label="Rules">
             <span className="flex items-center gap-1">
               <span aria-hidden="true" className="text-lg leading-none">
                 ?
               </span>
               <span
-                className="hidden whitespace-nowrap min-[640px]:inline"
+                className="hidden whitespace-nowrap min-[560px]:inline"
                 aria-hidden="true"
               >
-                How to play
+                Rules
               </span>
             </span>
           </Button>

@@ -11,6 +11,7 @@ import { EXAMPLE_TERN } from '../logic/examples.ts';
 import { asDealt } from '../logic/looks.ts';
 import { Button } from './Button.tsx';
 import { ItemView } from './ItemView.tsx';
+import { Marked } from './Marked.tsx';
 import { MuteButton } from './MuteButton.tsx';
 import { EyeIcon } from './TimerDisplay.tsx';
 import { LookSwitch } from './LookSwitch.tsx';
@@ -59,7 +60,7 @@ const ROUND_EXAMPLE_HEIGHT = 56;
 /**
  * The first screen, which is also what the post shows in a feed: what the puzzle is, a short
  * how-to and a Play button. It never scrolls, so the look's picture of the game, the Look switch
- * (with the colours under it), the example and the longer rules (behind "How to play") appear
+ * (with the colours under it), the example and the longer rules (behind "Rules") appear
  * only when the web view is tall enough. The board stays hidden until Play is pressed. A new
  * player is offered the walkthrough first, with Play under it.
  */
@@ -164,11 +165,7 @@ export const ReadyScreen = ({
       {Hero !== undefined && showHero && <Hero height={HERO_HEIGHT} />}
       {showDefinition && (
         <p className="text-center text-sm">
-          {ternDefinition(app, look.nouns)
-            .split('**')
-            .map((part, i) =>
-              i % 2 === 1 ? <strong key={i}>{part}</strong> : part
-            )}
+          <Marked text={ternDefinition(app, look.nouns)} />
         </p>
       )}
       {showExample && (
@@ -202,7 +199,7 @@ export const ReadyScreen = ({
           </Button>
         )}
         <Button size="compact" onClick={onHowTo}>
-          How to play
+          Rules
         </Button>
         <MuteButton />
       </div>
