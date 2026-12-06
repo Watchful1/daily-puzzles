@@ -177,6 +177,7 @@ const initWith = (patch: Partial<InitResponse>): InitResponse => ({
     found: FIXTURE_TERNS,
     foundAtMs: [1, 2, 3, 4, 5, 6],
     timeMs: 6000,
+    hints: 0,
     rank: 3,
     percentile: 60,
     newBest: false,
@@ -192,6 +193,7 @@ const initWith = (patch: Partial<InitResponse>): InitResponse => ({
   challengesLeft: 3,
   challengedBy: [],
   muted: null,
+  timerHidden: null,
   admin: false,
   ...patch,
 });
@@ -199,6 +201,7 @@ const initWith = (patch: Partial<InitResponse>): InitResponse => ({
 const ranked: ResultData = {
   ranked: true,
   timeMs: 6000,
+  hints: 0,
   rank: 1,
   totalPlayers: 1,
   percentile: null,

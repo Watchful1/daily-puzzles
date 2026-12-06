@@ -108,6 +108,7 @@ const entry = (rank: number, isMe = false): LeaderboardEntry => ({
   rank,
   username: `u${rank}`,
   timeMs: rank * 1000,
+  hints: 0,
   hidden: false,
   isMe,
   avatarUrl: null,
@@ -123,6 +124,7 @@ const INIT_EXTRA = {
   challengesLeft: 3,
   challengedBy: [],
   muted: null,
+  timerHidden: null,
   admin: false,
 };
 
@@ -229,6 +231,8 @@ void test('initialScreen picks ready, play or results from the attempt', () => {
         foundAtMs: [],
         startedAt: 1000,
         serverNow: 6000,
+        hints: 0,
+        hint: null,
       },
     },
     100
@@ -247,6 +251,7 @@ void test('initialScreen picks ready, play or results from the attempt', () => {
         found: FIXTURE_TERNS,
         foundAtMs: FIXTURE_TERNS.map((_, i) => 10_000 * (i + 1)),
         timeMs: 83456,
+        hints: 0,
         rank: 2,
         percentile: null,
         newBest: false,
@@ -385,6 +390,8 @@ void test('reconcileScreen: only a ready or finished-elsewhere screen follows a 
       foundAtMs: [],
       startedAt: 1000,
       serverNow: 5000,
+      hints: 0,
+      hint: null,
     },
   };
   const done = {
@@ -395,6 +402,7 @@ void test('reconcileScreen: only a ready or finished-elsewhere screen follows a 
       found: FIXTURE_TERNS,
       foundAtMs: FIXTURE_TERNS.map((_, i) => 10_000 * (i + 1)),
       timeMs: 83456,
+      hints: 0,
       rank: 2,
       percentile: null,
       newBest: false,

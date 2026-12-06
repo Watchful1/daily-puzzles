@@ -52,6 +52,7 @@ export const redisStore: Store = {
       else if (op.kind === 'zAdd') {
         await tx.zAdd(op.key, { member: op.member, score: op.score });
       } else if (op.kind === 'zRem') await tx.zRem(op.key, [op.member]);
+      else if (op.kind === 'hDel') await tx.hDel(op.key, [op.field]);
       else await tx.del(op.key);
     }
     // The result of EXEC after a lost WATCH is not documented for Devvit. A null or undefined

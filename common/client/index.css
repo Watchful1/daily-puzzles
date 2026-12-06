@@ -119,6 +119,107 @@ a:focus-visible {
   height: 100%;
 }
 
+/*
+ * Hinted: a pulsing blue ring round an item the player asked to have marked. Declared before the
+ * flash, selected and wrong-guess rules so each of those looks wins while it shows.
+ */
+@keyframes tern-hint-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px #ffffff,
+      0 0 0 5px #2f9bff;
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px #ffffff,
+      0 0 0 9px #2f9bff;
+  }
+}
+
+.card-btn[data-hint='true'],
+.node-btn[data-hint='true'] {
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 0 0 6px #2f9bff;
+  animation: tern-hint-pulse 1.4s ease-in-out infinite;
+}
+
+/* The Hint button once the hint has been offered to a player who seems stuck. */
+.hint-nudge {
+  animation: tern-hint-pulse 1.4s ease-in-out infinite;
+}
+
+/* An item the walkthrough's coach is pointing at, for the player to choose from. */
+@keyframes coach-blink {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px #ffffff,
+      0 0 0 4px #e23e9a;
+    filter: none;
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px #ffffff,
+      0 0 0 8px #e23e9a;
+    filter: brightness(1.12);
+  }
+}
+
+.card-btn[data-pulse='true']:not([data-selected='true'], [data-hint='true']),
+.node-btn[data-pulse='true']:not([data-selected='true'], [data-hint='true']),
+.patch-btn[data-pulse='true']:not([data-selected='true'], [data-hint='true']) {
+  z-index: 1;
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 0 0 5px #e23e9a;
+  animation: coach-blink 0.9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-btn[data-pulse='true'],
+  .node-btn[data-pulse='true'],
+  .patch-btn[data-pulse='true'] {
+    animation: none;
+  }
+}
+
+/* The walkthrough's answers as a new question arrives, and the right one once it is picked. */
+.coach-in {
+  animation: coach-in 0.25s ease-out;
+}
+
+@keyframes coach-in {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.coach-right {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: #ffffff;
+  animation: tern-pop 0.4s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coach-in,
+  .coach-right {
+    animation: none;
+  }
+}
+
+/* The walkthrough's way on, when the player taps the board while it waits. */
+.coach-nudge {
+  animation: tern-pop 0.5s ease-out;
+}
+
 .card-btn[data-flash='true'] {
   box-shadow: 0 0 0 4px var(--ok);
   animation: tern-pop 0.7s ease-out;
@@ -231,11 +332,38 @@ a:focus-visible {
   animation: tern-slot-in 0.3s ease-out;
 }
 
+/* An item the walkthrough's coach has ruled out: faded and grey, and still there to tap. */
+.card-btn[data-dim='true'],
+.node-btn[data-dim='true'],
+.patch-btn[data-dim='true'] {
+  opacity: 0.28;
+  filter: grayscale(1);
+  transition:
+    opacity 0.4s ease-out,
+    filter 0.4s ease-out;
+}
+
+/*
+ * An item the walkthrough has just dealt: its face grows into its place. The face and not the
+ * button, whose own animations (hinted, found) would start this one again as they end.
+ */
+.dealt-in > * {
+  animation: tern-slot-in 0.35s ease-out;
+}
+
 /* No movement for people who ask for less: a pulsing ring replaces the shake and pop. */
 @media (prefers-reduced-motion: reduce) {
   .card-btn,
   .node-btn {
     transition: none;
+  }
+  .card-btn[data-hint='true'],
+  .node-btn[data-hint='true'],
+  .hint-nudge {
+    animation: none;
+  }
+  .hint-nudge {
+    box-shadow: 0 0 0 3px #2f9bff;
   }
   .card-btn[data-selected='true'],
   .card-btn[data-selected='true'][data-flash='true'],
@@ -384,244 +512,8 @@ a:focus-visible {
   }
 }
 
-/* Tutorial */
-
-.tut-card {
-  position: relative;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  background: #fffdf8;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-  animation: tut-card-in 0.35s ease-out backwards;
-  transition:
-    transform 0.2s ease-out,
-    box-shadow 0.2s ease-out,
-    outline-color 0.2s ease-out;
-}
-
-.tut-card svg {
-  border-radius: 0.45rem;
-}
-
-.tut-card[data-round='true'],
-.tut-card[data-round='true'] svg {
-  border-radius: 50%;
-}
-
-.tut-card[data-mark='focus'] {
-  transform: translateY(-3px);
-  box-shadow: 0 0 0 3px var(--accent);
-}
-
-.tut-card[data-mark='agree'] {
-  transform: translateY(-3px);
-  box-shadow: 0 0 0 3px var(--ok);
-}
-
-.tut-card[data-mark='odd'] {
-  outline: 3px dashed var(--bad);
-  outline-offset: 2px;
-  transform: translateY(2px) scale(0.96);
-}
-
-.tut-card[data-mark='ok'] {
-  box-shadow: 0 0 0 4px var(--ok);
-  animation: tut-pop 0.6s ease-out;
-}
-
-.tut-badge {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  display: grid;
-  place-items: center;
-  width: 1.4rem;
-  height: 1.4rem;
-  border-radius: 9999px;
-  background: var(--ok);
-  color: #fff;
-  font-size: 0.85rem;
-  font-weight: 800;
-  animation: tut-pop 0.6s ease-out;
-}
-
-.tut-card[data-round='true'] .tut-badge {
-  top: 2px;
-  right: 2px;
-}
-
-.tut-chip {
-  display: inline-flex;
-  min-height: 1.5rem;
-  max-width: 100%;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0 0.4rem;
-  border: 1px solid var(--line);
-  border-radius: 9999px;
-  background: var(--panel);
-  font-weight: 600;
-  line-height: 1.2;
-  white-space: nowrap;
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity 0.15s ease-out;
-}
-
-.tut-chip[data-shown='true'] {
-  visibility: visible;
-  opacity: 1;
-}
-
-.tut-chip[data-mark='agree'] {
-  border-color: var(--ok);
-}
-
-.tut-chip[data-mark='odd'] {
-  border-color: var(--bad);
-  border-style: dashed;
-  color: var(--bad);
-}
-
-.tut-caption {
-  animation: tut-caption-in 0.25s ease-out;
-}
-
-.tut-caption[data-kind='verdict'][data-good='true'] {
-  color: var(--ok);
-  font-size: 1.1em;
-  animation: tut-pop 0.6s ease-out;
-}
-
-.tut-progress {
-  transition: width 0.08s linear;
-}
-
-/* The Next button once a scene has played and waits for it. */
-.tut-next-ready {
-  animation: tut-next-ready 1.2s ease-in-out infinite;
-}
-
-@keyframes tut-next-ready {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
-  }
-  50% {
-    box-shadow: 0 0 0 6px transparent;
-  }
-}
-
-/*
- * Darkens the Next button from the left while a scene rests; it reaches the right edge as the
- * next scene starts. The label stays readable on both parts.
- */
-.tut-next-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: rgb(0 0 0 / 0.32);
-  transition: width 0.08s linear;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .tut-next-ready {
+  .dealt-in > * {
     animation: none;
-  }
-}
-
-.tut-paused {
-  position: absolute;
-  top: 0.25rem;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0.1rem 0.6rem;
-  border-radius: 9999px;
-  background: var(--ink);
-  color: var(--panel);
-  font-size: 0.75rem;
-  font-weight: 700;
-  pointer-events: none;
-}
-
-/* A scene dot: a small circle inside a button with a larger tap area. */
-.tut-dot {
-  display: block;
-  width: 1.5rem;
-  height: 2.75rem;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  position: relative;
-}
-
-.tut-dot::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 0.7rem;
-  height: 0.7rem;
-  translate: -50% -50%;
-  border: 2px solid var(--ink);
-  border-radius: 9999px;
-}
-
-.tut-dot[data-current='true']::before {
-  background: var(--ink);
-}
-
-@keyframes tut-card-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.92);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes tut-caption-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes tut-pop {
-  0% {
-    transform: scale(0.85);
-  }
-  50% {
-    transform: scale(1.1);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-/* Reduced motion: frames change with no movement, and the player steps through them by hand. */
-@media (prefers-reduced-motion: reduce) {
-  .tut-card,
-  .tut-card[data-mark='ok'],
-  .tut-badge,
-  .tut-caption,
-  .tut-caption[data-kind='verdict'][data-good='true'] {
-    animation: none;
-  }
-  .tut-card,
-  .tut-chip,
-  .tut-progress {
-    transition: none;
-  }
-  .tut-card[data-mark='focus'],
-  .tut-card[data-mark='agree'],
-  .tut-card[data-mark='odd'] {
-    transform: none;
   }
 }

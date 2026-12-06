@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import type { CardId, InitResponse, TernIds } from '../../shared/api.ts';
+import type { CardId, Hint, InitResponse, TernIds } from '../../shared/api.ts';
+import { hintedCards } from '../../shared/hints.ts';
 import { findTerns, ternKey } from '../../shared/cards.ts';
 import { useApp } from '../hooks/useApp.ts';
 import { useFinishShown } from '../hooks/useFinishShown.ts';
@@ -30,6 +31,9 @@ type PlaySessionProps = {
   found: readonly TernIds[];
   foundAtMs: readonly (number | null)[];
   timer: Timer;
+  /** How many hints the attempt has already taken, and the one showing. */
+  hints: number;
+  hint: Hint | null;
   /** Each increase has the rows still missing found one after another (an admin tool). */
   solveRequests?: number;
   onHowTo: () => void;
@@ -53,6 +57,8 @@ export const PlaySession = ({
   found,
   foundAtMs,
   timer,
+  hints,
+  hint,
   solveRequests = 0,
   onHowTo,
   onLogin,
@@ -62,7 +68,15 @@ export const PlaySession = ({
   const app = useApp();
   const { look } = useLook();
   const { palette } = usePalette();
-  const game = useGame({ board, found, foundAtMs, timer, ranked });
+  const game = useGame({
+    board,
+    found,
+    foundAtMs,
+    timer,
+    hints,
+    hint,
+    ranked,
+  });
   const { finishMs = 0 } = lookKitById(useKit(), look.id);
   const finishShown = useFinishShown(game.state.finished, finishMs);
 
@@ -140,6 +154,12 @@ export const PlaySession = ({
       onTap={game.tap}
       onHowTo={onHowTo}
       action={action}
+      hint={{
+        status: game.hintStatus,
+        marked: hintedCards(game.state.hint, game.state.found).length,
+        progress: game.state.found.length + game.hints,
+        onTake: game.takeHint,
+      }}
     />
   );
 };

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { ChallengeInfo, IncomingChallenge } from '../../shared/api.ts';
 import { formatTime } from '../../shared/format.ts';
+import { hintsText } from '../../shared/hints.ts';
 import { useApp } from '../hooks/useApp.ts';
 import { useElementSize } from '../hooks/useElementSize.ts';
 import { incomingSummary, outgoingSummary } from '../logic/challenges.ts';
@@ -36,7 +37,7 @@ type ResultCardProps = {
 };
 
 /**
- * The one result card: the time, a "New best!" badge, the rank, the six split squares, the
+ * The one result card: the time, a "New best!" badge, the hints the time includes, the rank, the six split squares, the
  * streak, how the player did against the challenges they got and sent, and when the next Tern
  * comes, and a key to the squares' colours where there is room to spare. It never scrolls: the
  * optional rows, in priority order, appear only while they fit.
@@ -66,7 +67,8 @@ export const ResultCard = ({
   const outgoingText = result.ranked
     ? outgoingSummary(challenges, result.timeMs)
     : null;
-  const big = !compact && (!result.newBest || area.width >= 360);
+  const big =
+    !compact && ((!result.newBest && result.hints === 0) || area.width >= 360);
   const timeHeight = big ? 48 : 36;
 
   const candidates: (CardRow & { present: boolean })[] = [
@@ -113,9 +115,18 @@ export const ResultCard = ({
           </span>
           {formatTime(result.timeMs)}
         </p>
-        {result.newBest && !oneLine && (
-          <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-accent-ink">
-            New best!
+        {(result.newBest || result.hints > 0) && !oneLine && (
+          <span className="flex flex-col items-start gap-0.5">
+            {result.newBest && (
+              <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-accent-ink">
+                New best!
+              </span>
+            )}
+            {result.hints > 0 && (
+              <span className="text-xs font-semibold text-muted">
+                with {hintsText(result.hints)}
+              </span>
+            )}
           </span>
         )}
         {oneLine && shortRank !== null && (

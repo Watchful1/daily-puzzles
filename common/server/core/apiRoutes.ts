@@ -11,12 +11,14 @@ import type {
   ErrorResponse,
   GuessResponse,
   HiddenResponse,
+  HintResponse,
   InitResponse,
   JoinResponse,
   LeaderboardResponse,
   ShareResponse,
   SoundResponse,
   StartResponse,
+  TimerResponse,
 } from '../../shared/api.ts';
 import { removePlayer, resetAttempt } from './admin.ts';
 import { getCollection, getCollectionResults } from './collection.ts';
@@ -26,15 +28,22 @@ import {
   shareTime,
   startAttempt,
   submitGuess,
+  takeHint,
 } from './game.ts';
 import { MAX_RAW_MESSAGE_LENGTH } from './constants.ts';
-import { parseChallengeBody, parseGuessBody, parseShareBody } from './parse.ts';
+import {
+  parseChallengeBody,
+  parseGuessBody,
+  parseHintBody,
+  parseShareBody,
+} from './parse.ts';
 import { resolvePuzzle } from './puzzles.ts';
 import type { UserActions } from './redditActions.ts';
 import {
   joinSubreddit,
   saveLeaderboardChoice,
   saveSoundChoice,
+  saveTimerChoice,
   sendChallenge,
 } from './social.ts';
 import { normalizeUsername } from '../../shared/format.ts';
@@ -192,6 +201,7 @@ export const createApi = (
         logEvent('finish', {
           ...about(c),
           timeMs: completed.timeMs,
+          hints: completed.hints,
           rank: completed.rank,
           players: completed.totalPlayers,
           streak: completed.stats.currentStreak,
@@ -200,6 +210,37 @@ export const createApi = (
       return c.json<GuessResponse>(result.value);
     } catch (error) {
       return serverError(c, 'Guess', error);
+    }
+  });
+
+  api.post('/hint', async (c) => {
+    try {
+      const scope = await resolve(c);
+      const request = await readRequest(c, scope);
+      if (isFailure(request)) return failed(c, request);
+      const body = parseHintBody(await c.req.json().catch(() => null));
+      if (!body) {
+        return failed(
+          c,
+          fail(
+            400,
+            'bad_request',
+            'Send { "found": [[a, b, c], ...], "have": number of hints taken }'
+          )
+        );
+      }
+      const result = await takeHint(scope.deps, { ...request, ...body });
+      if (!result.ok) return failed(c, result);
+      const { hints, hint } = result.value;
+      logEvent('hint', {
+        ...about(c),
+        hints,
+        taken: hints > body.have,
+        shown: hint?.shown ?? 0,
+      });
+      return c.json<HintResponse>(result.value);
+    } catch (error) {
+      return serverError(c, 'Hint', error);
     }
   });
 
@@ -345,6 +386,29 @@ export const createApi = (
       return c.json<SoundResponse>(result.value);
     } catch (error) {
       return serverError(c, 'Sound', error);
+    }
+  });
+
+  api.post('/timer', async (c) => {
+    try {
+      const scope = await resolve(c);
+      const request = await readRequest(c, scope);
+      if (isFailure(request)) return failed(c, request);
+      const body: unknown = await c.req.json().catch(() => null);
+      if (!isRecord(body) || typeof body['hidden'] !== 'boolean') {
+        return failed(
+          c,
+          fail(400, 'bad_request', 'Send { "hidden": boolean }')
+        );
+      }
+      const result = await saveTimerChoice(scope.deps, {
+        player: request.player,
+        hidden: body['hidden'],
+      });
+      if (!result.ok) return failed(c, result);
+      return c.json<TimerResponse>(result.value);
+    } catch (error) {
+      return serverError(c, 'Timer choice', error);
     }
   });
 

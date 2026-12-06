@@ -16,6 +16,8 @@ import type {
   CollectionResult,
   CollectionResultsResponse,
   GuessResponse,
+  Hint,
+  HintResponse,
   Histogram,
   IncomingChallenge,
   InitResponse,
@@ -85,6 +87,7 @@ const puzzleInfo = objectWith<PuzzleInfo>({
 const board = arrayOf(isCardId);
 const terns = arrayOf(isTernIds);
 const splits = arrayOf(nullable(isInteger));
+const hint = objectWith<Hint>({ tern: isTernIds, shown: isInteger });
 const attempt = oneOf(
   objectWith<Extract<Attempt, { status: 'not_started' }>>({
     status: literal('not_started'),
@@ -96,6 +99,8 @@ const attempt = oneOf(
     foundAtMs: splits,
     startedAt: isNumber,
     serverNow: isNumber,
+    hints: isInteger,
+    hint: nullable(hint),
   }),
   objectWith<Extract<Attempt, { status: 'completed' }>>({
     status: literal('completed'),
@@ -103,6 +108,7 @@ const attempt = oneOf(
     found: terns,
     foundAtMs: splits,
     timeMs: isNumber,
+    hints: isInteger,
     rank: isInteger,
     percentile: nullable(isInteger),
     newBest: isBoolean,
@@ -139,6 +145,7 @@ const initResponse = objectWith<InitResponse>({
   challengesLeft: isInteger,
   challengedBy: arrayOf(incomingChallenge),
   muted: nullable(isBoolean),
+  timerHidden: nullable(isBoolean),
   admin: isBoolean,
 });
 const startResponse = objectWith<StartResponse>({
@@ -147,9 +154,16 @@ const startResponse = objectWith<StartResponse>({
   foundAtMs: splits,
   startedAt: isNumber,
   serverNow: isNumber,
+  hints: isInteger,
+  hint: nullable(hint),
+});
+const hintResponse = objectWith<HintResponse>({
+  hints: isInteger,
+  hint: nullable(hint),
 });
 const completion = objectWith<Completion>({
   timeMs: isNumber,
+  hints: isInteger,
   rank: isInteger,
   totalPlayers: isInteger,
   percentile: nullable(isInteger),
@@ -168,6 +182,7 @@ const leaderboardEntry = objectWith<LeaderboardEntry>({
   rank: isInteger,
   username: isString,
   timeMs: isNumber,
+  hints: isInteger,
   isMe: isBoolean,
   avatarUrl: nullable(isString),
   hidden: isBoolean,
@@ -200,6 +215,7 @@ const collectionResponse = objectWith<CollectionResponse>({
 const collectionResult = objectWith<CollectionResult>({
   date: isString,
   timeMs: isNumber,
+  hints: isInteger,
   found: terns,
   foundAtMs: splits,
 });
@@ -243,6 +259,58 @@ void test('the shape checks reject a missing, extra or mistyped field', () => {
   assert.equal(
     playerStats({ currentStreak: 1, bestStreak: 1, played: 1 }),
     false
+  );
+});
+
+void test('a hint and the responses that carry it match src/shared/api.ts', async () => {
+  const { clock, send } = await setupApi();
+  const all = findTerns(generateBoard(TERN, DATE));
+  await send('POST', '/start', { user: 'alice', body: {} });
+  const taken = await send('POST', '/hint', {
+    user: 'alice',
+    body: { found: [], have: 0 },
+  });
+  assert.equal(taken.status, 200);
+  conforms('hint', hintResponse, taken.json);
+  assert.deepEqual(taken.json, { hints: 1, hint: { tern: all[0], shown: 1 } });
+  conforms(
+    'init (in progress, with a hint)',
+    initResponse,
+    (await send('GET', '/init', { user: 'alice' })).json
+  );
+  conforms(
+    'start (again, with a hint)',
+    startResponse,
+    (await send('POST', '/start', { user: 'alice', body: {} })).json
+  );
+  clock.now += 10_000;
+  const finish = await send('POST', '/guess', {
+    user: 'alice',
+    body: { terns: all, atMs: [0, 0, 0, 0, 0, 0] },
+  });
+  conforms('guess (completing, with a hint)', guessResponse, finish.json);
+  assert.ok(isRecord(finish.json) && isRecord(finish.json['completed']));
+  assert.equal(finish.json['completed']['timeMs'], 40_000);
+  assert.equal(finish.json['completed']['hints'], 1);
+  conforms(
+    'leaderboard (with a hint)',
+    leaderboard,
+    (await send('GET', '/leaderboard', { user: 'alice' })).json
+  );
+  conforms(
+    'hint (refused)',
+    errorResponse,
+    (
+      await send('POST', '/hint', {
+        user: 'alice',
+        body: { found: [], have: 1 },
+      })
+    ).json
+  );
+  conforms(
+    'hint (malformed)',
+    errorResponse,
+    (await send('POST', '/hint', { user: 'alice', body: {} })).json
   );
 });
 

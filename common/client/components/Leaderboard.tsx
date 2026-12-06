@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { LeaderboardEntry } from '../../shared/api.ts';
 import { formatTime } from '../../shared/format.ts';
+import { hintsText } from '../../shared/hints.ts';
 import type { LeaderboardState } from '../hooks/useLeaderboard.ts';
 import { useElementSize } from '../hooks/useElementSize.ts';
 import {
@@ -61,6 +62,15 @@ const Row = ({ entry, onHide }: RowProps) => (
       >
         {entry.hidden ? 'Show' : 'Hide'}
       </button>
+    )}
+    {entry.hints > 0 && (
+      <span
+        className="shrink-0 text-xs text-muted"
+        title={`This time includes ${hintsText(entry.hints)}`}
+      >
+        <span aria-hidden="true">💡{entry.hints > 1 ? entry.hints : ''}</span>
+        <span className="sr-only">with {hintsText(entry.hints)}</span>
+      </span>
     )}
     <span className="shrink-0 tabular-nums">{formatTime(entry.timeMs)}</span>
   </li>

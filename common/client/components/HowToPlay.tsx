@@ -13,7 +13,6 @@ import {
 } from '../logic/looks.ts';
 import { Button } from './Button.tsx';
 import { LookSwitch } from './LookSwitch.tsx';
-import { TutorialPlayer } from './TutorialPlayer.tsx';
 
 /** One short page of the written rules; the dialog shows one at a time so nothing needs scrolling. */
 type RulesPage = {
@@ -63,7 +62,8 @@ const RULES_PAGES: readonly RulesPage[] = [
         Tap three {look.nouns} to guess. A wrong guess costs nothing: the{' '}
         {look.nouns} just shake. The same {look.noun} can be in more than one{' '}
         {app.match}.{note === '' ? '' : ` ${note}`} Your time runs until you
-        find the sixth.
+        find the sixth. Stuck? <strong>Hint</strong> marks a {look.noun} of a{' '}
+        {app.match} you haven&apos;t found and adds 30 seconds.
       </p>
     ),
   },
@@ -79,8 +79,8 @@ const LookPageBody = () => {
 type HowToPlayProps = { onClose: () => void };
 
 /**
- * The rules in a dialog: the animated tutorial first, then the written rules one page at a time
- * with Back and Next, and the look switch last when there is a look or a colour to choose.
+ * The written rules in a dialog, one page at a time with Back and Next, and the look switch last
+ * when there is a look or a colour to choose.
  */
 export const HowToPlay = ({ onClose }: HowToPlayProps) => {
   const app = useApp();
@@ -89,27 +89,12 @@ export const HowToPlay = ({ onClose }: HowToPlayProps) => {
   const note = lookKitById(kit, look.id).rulesNote?.(app) ?? '';
   const hasChoices = kit.looks.length > 1 || look.usesPalette;
   const pages = hasChoices ? RULES_PAGES : RULES_PAGES.slice(0, -1);
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(1);
   // Turning a page replaces the button that was pressed, so the new page's heading takes focus.
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (index > 0) headingRef.current?.focus();
+    headingRef.current?.focus();
   }, [index]);
-  if (index === 0) {
-    return (
-      <TutorialPlayer
-        exitLabel="Close"
-        onExit={onClose}
-        doneLabel="Got it"
-        onDone={onClose}
-        more={{
-          label: 'Written rules',
-          short: 'Rules',
-          onClick: () => setIndex(1),
-        }}
-      />
-    );
-  }
   const page = pages[index - 1];
   const last = index === pages.length;
   return (
@@ -128,7 +113,11 @@ export const HowToPlay = ({ onClose }: HowToPlayProps) => {
         {page?.body(look, app, note)}
       </div>
       <div className="flex justify-between gap-2">
-        <Button size="compact" onClick={() => setIndex(index - 1)}>
+        <Button
+          size="compact"
+          disabled={index === 1}
+          onClick={() => setIndex(index - 1)}
+        >
           Back
         </Button>
         <Button size="compact" onClick={onClose}>

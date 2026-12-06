@@ -4,7 +4,10 @@ import type { InitResponse, PlayerStats } from '../../shared/api.ts';
 export type ResultData = {
   /** True when the time is on the leaderboard; false for local-only (logged-out) play. */
   ranked: boolean;
+  /** The time, which includes the penalty of each hint. */
   timeMs: number;
+  /** How many hints the player took. */
+  hints: number;
   rank: number | null;
   totalPlayers: number | null;
   /** The percentage of other finishers beaten, or null while there are too few finishers. */
@@ -18,6 +21,7 @@ export type ResultData = {
 /** What the server reported when it recorded the player's completion. */
 export type RankedOutcome = {
   timeMs: number;
+  hints: number;
   rank: number;
   totalPlayers: number;
   percentile: number | null;
@@ -30,6 +34,7 @@ export const resultFromCompletion = (
 ): ResultData => ({
   ranked: true,
   timeMs: completion.timeMs,
+  hints: completion.hints,
   rank: completion.rank,
   totalPlayers: completion.totalPlayers,
   percentile: completion.percentile,
@@ -44,6 +49,7 @@ export const resultFromInit = (init: InitResponse): ResultData | null =>
     ? {
         ranked: true,
         timeMs: init.attempt.timeMs,
+        hints: init.attempt.hints,
         rank: init.attempt.rank,
         totalPlayers: init.totalPlayers,
         percentile: init.attempt.percentile,
@@ -53,9 +59,10 @@ export const resultFromInit = (init: InitResponse): ResultData | null =>
       }
     : null;
 
-export const resultFromLocalTime = (timeMs: number): ResultData => ({
+export const resultFromLocalTime = (timeMs: number, hints = 0): ResultData => ({
   ranked: false,
   timeMs,
+  hints,
   rank: null,
   totalPlayers: null,
   percentile: null,

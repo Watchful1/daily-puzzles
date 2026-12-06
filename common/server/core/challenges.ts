@@ -13,11 +13,13 @@ import { MAX_TRANSACTION_ATTEMPTS } from './constants.ts';
 import {
   challengesByKey,
   challengesToKey,
+  hintsKey,
   leaderboardKey,
   nameIdsKey,
   namesKey,
 } from './keys.ts';
 import { logEvent } from './log.ts';
+import { parseNumber } from './parse.ts';
 import { scoreTimeMs } from './score.ts';
 import type { StoreOp } from './store.ts';
 import type { Deps, PuzzleRef } from './types.ts';
@@ -31,12 +33,16 @@ export type StoredChallenge = {
   challengedName: string;
   /** The challenger's time on the puzzle. */
   timeMs: number;
+  /** How many hints the challenger took. */
+  hints: number;
   /** The challenge comment's id; empty while the comment is still being posted. */
   commentId: string;
   createdAt: number;
   result: ChallengeInfo['result'];
   /** The challenged player's time once they have finished. */
   theirTimeMs: number | null;
+  /** How many hints the challenged player took, once they have finished. */
+  theirHints: number;
 };
 
 /** How long a record without a comment id counts as "being posted" before it may be replaced. */
@@ -66,6 +72,8 @@ const parseChallenge = (text: string): StoredChallenge | null => {
     createdAt,
     result,
     theirTimeMs,
+    hints,
+    theirHints,
   } = parsed;
   if (
     typeof challengerId !== 'string' ||
@@ -89,6 +97,8 @@ const parseChallenge = (text: string): StoredChallenge | null => {
     createdAt,
     result,
     theirTimeMs: typeof theirTimeMs === 'number' ? theirTimeMs : null,
+    hints: typeof hints === 'number' ? hints : 0,
+    theirHints: typeof theirHints === 'number' ? theirHints : 0,
   };
 };
 
@@ -253,7 +263,8 @@ export const settleChallenge = async (
   deps: Deps,
   puzzle: PuzzleRef,
   record: StoredChallenge,
-  friendTimeMs: number
+  friendTimeMs: number,
+  friendHints: number
 ): Promise<StoredChallenge | null> => {
   const key = challengesByKey(puzzle.date, record.challengerId);
   for (let tries = 0; tries < MAX_TRANSACTION_ATTEMPTS; tries += 1) {
@@ -265,6 +276,7 @@ export const settleChallenge = async (
         ...current,
         result: challengeOutcome(current.timeMs, friendTimeMs),
         theirTimeMs: friendTimeMs,
+        theirHints: friendHints,
       };
       box.settled = settled;
       return writeBoth(puzzle, settled);
@@ -301,6 +313,8 @@ const replyToSettled = (
         challenger: settled.challengerName,
         challengerMs: settled.timeMs,
         friendMs: settled.theirTimeMs ?? 0,
+        challengerHints: settled.hints,
+        friendHints: settled.theirHints,
       }),
     })
   );
@@ -313,13 +327,20 @@ export const settleIncoming = async (
   deps: Deps,
   puzzle: PuzzleRef,
   player: { name: string },
-  timeMs: number
+  timeMs: number,
+  hints: number
 ): Promise<void> => {
   await bestEffort('Settling challenges', async () => {
     const incoming = await readIncoming(deps, puzzle, player.name);
     for (const record of incoming) {
       if (record.result !== 'pending') continue;
-      const settled = await settleChallenge(deps, puzzle, record, timeMs);
+      const settled = await settleChallenge(
+        deps,
+        puzzle,
+        record,
+        timeMs,
+        hints
+      );
       if (settled) await replyToSettled(deps, settled, player.name);
     }
   });
@@ -353,11 +374,13 @@ export const settleIfAlreadyFinished = async (
     if (score === undefined) return;
     const name =
       (await deps.store.hGet(namesKey, userId)) ?? record.challengedName;
+    const hints = await deps.store.hGet(hintsKey(puzzle.date), userId);
     const settled = await settleChallenge(
       deps,
       puzzle,
       record,
-      scoreTimeMs(score)
+      scoreTimeMs(score),
+      parseNumber(hints, 0)
     );
     if (settled) await replyToSettled(deps, settled, name);
   });

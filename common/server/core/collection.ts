@@ -97,6 +97,7 @@ export const getCollectionResults = async (
       return {
         date,
         timeMs: stored.timeMs,
+        hints: stored.hints,
         found: stored.found,
         foundAtMs: stored.foundAtMs,
       };

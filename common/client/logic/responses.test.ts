@@ -239,6 +239,8 @@ const initBody = {
     foundAtMs: [900],
     startedAt: 1000,
     serverNow: 2000,
+    hints: 0,
+    hint: null,
   },
   stats: { currentStreak: 1, bestStreak: 2, bestTimeMs: null, played: 3 },
   totalPlayers: 10,
@@ -252,6 +254,7 @@ const initBody = {
   challengesLeft: 2,
   challengedBy: [{ username: 'quickfox', timeMs: 38_400, avatarUrl: null }],
   muted: null,
+  timerHidden: null,
   admin: false,
 };
 
@@ -358,6 +361,8 @@ void test('start and guess responses are checked', () => {
     foundAtMs: [],
     startedAt: 1,
     serverNow: 2,
+    hints: 0,
+    hint: null,
   };
   assert.equal(isStartResponse(start), true);
   assert.equal(
@@ -383,6 +388,7 @@ void test('start and guess responses are checked', () => {
     ...guess,
     completed: {
       timeMs: 5000,
+      hints: 0,
       rank: 1,
       totalPlayers: 2,
       percentile: null,

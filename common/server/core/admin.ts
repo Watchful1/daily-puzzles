@@ -13,6 +13,7 @@ import { readAttempt, readStats, statsFields } from './game.ts';
 import {
   attemptKey,
   doneKey,
+  hintsKey,
   leaderboardKey,
   nameIdsKey,
   namesKey,
@@ -49,7 +50,7 @@ const updateFlair = async (
 
 /**
  * Removes a user's attempt on one puzzle: the attempt record (found terns and their split times,
- * completion, shared flag), their leaderboard entry and the puzzle's entry in their index of
+ * completion, shared flag, hints), their leaderboard entry and the puzzle's entry in their index of
  * finished puzzles, in one transaction. A finished attempt also rolls the stats back: `played` goes down by one and, if this puzzle was the last one that counted
  * towards the streak, the streak steps back by one.
  *
@@ -90,6 +91,7 @@ export const resetAttempt = async (
           { kind: 'del', key: attempt },
           { kind: 'zRem', key: leaderboard, member: userId },
           { kind: 'zRem', key: doneKey(userId), member: puzzle.date },
+          { kind: 'hDel', key: hintsKey(puzzle.date), field: userId },
         ];
         if (wasCompleted) {
           const before = await readStats(deps, userId);

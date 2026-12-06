@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
+import type { Property } from '../../../../common/client/logic/looks.ts';
 import type { Card, Trit } from '../../../../common/shared/cards.ts';
 
 /** The ground every patch is cut from, in light and dark mode alike. */
@@ -147,7 +148,19 @@ type QuiltBlockProps = {
   sewn?: boolean;
   /** The side to draw at, in px, for a patch placed inside another SVG. */
   size?: number;
+  /**
+   * Draws one property by itself as a sample: the shape in plain grey, or a round swatch of the
+   * colour or of the print in grey.
+   */
+  only?: Property;
 };
+
+/** The greys a sample is drawn in where it says nothing about the colour. */
+const NEUTRAL = '#8b8579';
+const NEUTRAL_TINT = '#d3cec3';
+/** A sample of a print is drawn close up, about two repeats of the print across. */
+const SWATCH_RADIUS = 24;
+const SWATCH_VIEW = `${CENTRE - 25} ${CENTRE - 25} 50 50`;
 
 /**
  * One quilt patch as an SVG on a 100 x 100 viewBox. The card's shape is the patch's shape, its
@@ -160,9 +173,49 @@ export const QuiltBlock = ({
   label,
   sewn = false,
   size,
+  only,
 }: QuiltBlockProps) => {
   const fabricId = `fabric-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
   const colour = COLOURS[card.colour];
+  if (only === 'shape' || only === 'colour' || only === 'fill') {
+    return (
+      <svg
+        viewBox={only === 'fill' ? SWATCH_VIEW : '0 0 100 100'}
+        width={size}
+        height={size}
+        className={className}
+        aria-hidden="true"
+      >
+        {only === 'fill' && (
+          <defs>
+            <Fabric
+              id={fabricId}
+              fabric={card.fill}
+              colour={NEUTRAL}
+              tint={NEUTRAL_TINT}
+            />
+          </defs>
+        )}
+        {only === 'shape' ? (
+          <Shape
+            shape={card.shape}
+            radius={RADIUS}
+            fill={NEUTRAL}
+            stroke={NEUTRAL}
+          />
+        ) : (
+          <circle
+            cx={CENTRE}
+            cy={CENTRE}
+            r={only === 'fill' ? SWATCH_RADIUS : RADIUS}
+            fill={only === 'colour' ? colour : `url(#${fabricId})`}
+            stroke={only === 'colour' ? colour : NEUTRAL}
+            strokeWidth={only === 'fill' ? 0.7 : 1.4}
+          />
+        )}
+      </svg>
+    );
+  }
   const fabric = `url(#${fabricId})`;
   const outer = sewn ? CENTRE / REACH[card.shape] : RADIUS;
   const piece = (radius: number, fill: string) => (

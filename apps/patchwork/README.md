@@ -12,7 +12,11 @@ Three patches make a row when each of those three properties is either the same 
 2. Tap three patches. A correct row is sewn into the quilt; a wrong guess makes the patches shake.
 3. Find all six rows. Your time goes on the day's leaderboard.
 
-A short animated tutorial plays the first time, and again when you tap How to play. The clock keeps running if you leave the post. Only your first finish of a puzzle is ranked; after that you can replay it for practice. Old puzzles stay open.
+If you get stuck, Hint marks one patch of a row you haven't found, and a second patch of the same row if you ask again. Each hint adds 30 seconds to your time, and the leaderboard and your comments show how many you took.
+
+Tap the timer to hide it if you'd rather not watch it; your time still counts. Tap it again to bring it back.
+
+New players are offered a walkthrough first: a whole practice puzzle with no timer, dealt three patches at a time, that explains every guess. How to play has the written rules. The clock keeps running if you leave the post. Only your first finish of a puzzle is ranked; after that you can replay it for practice. Old puzzles stay open.
 
 ## What the app does in a subreddit
 
@@ -32,11 +36,11 @@ The app comments or subscribes as you only when you press the button for it. Log
 In the subreddit's app storage, for each player:
 
 - User ID and username.
-- For each puzzle: when they started, the rows found and when, and their finishing time.
+- For each puzzle: when they started, the rows found and when, the hints taken, and their finishing time.
 - Stats: puzzles finished, fastest time, current and best streak.
 - The address of their Reddit avatar, to show beside their name.
 - Challenges sent and received, with both times.
-- Whether they shared a result, joined through the app, turned the sounds off, or hid their name on the leaderboards.
+- Whether they shared a result, joined through the app, turned the sounds off, hid the timer, or hid their name on the leaderboards.
 
 When a Reddit account has been deleted for 14 days, the app removes that account's data. Leaderboard entries stay, with the name shown as "[deleted]". To have your data removed without deleting your account, message the moderators of r/DailyPatchwork.
 

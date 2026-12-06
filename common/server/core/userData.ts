@@ -9,7 +9,9 @@ import {
   goneKey,
   joinedKey,
   hiddenKey,
+  hintsKey,
   mutedKey,
+  timerHiddenKey,
   leaderboardKey,
   nameIdsKey,
   namesKey,
@@ -30,8 +32,8 @@ const anonymousMember = (): string => `gone:${crypto.randomUUID()}`;
  * choice, avatar and username, the record that they have played, and the challenges they sent
  * or received, including the copies in other players' records.
  *
- * Their times stay on the leaderboards under a member that holds nothing of theirs, shown as
- * "[deleted]", so every other player keeps their place and the count of finishers.
+ * Their times stay on the leaderboards, with the count of hints taken, under a member that holds
+ * nothing of theirs, shown as "[deleted]", so every other player keeps their place and the count of finishers.
  *
  * The username goes last: a run that stops partway still finds everything on the next try.
  * The sweep for deleted accounts calls it (`sweepAccounts` in accountSweep.ts).
@@ -59,9 +61,14 @@ export const deleteUserData = async (
         : store.hGetAll(challengesToKey(date, lower)),
     ]);
     if (score !== undefined) {
-      await store.zAdd(board, anonymousMember(), score);
+      const member = anonymousMember();
+      const hints = await store.hGet(hintsKey(date), userId);
+      if (hints !== undefined)
+        await store.hSet(hintsKey(date), { [member]: hints });
+      await store.zAdd(board, member, score);
       await store.zRem(board, [userId]);
     }
+    await store.hDel(hintsKey(date), [userId]);
     // A challenge is stored twice: under its sender and under the challenged username.
     await Promise.all([
       ...Object.keys(sent).map((challenged) =>
@@ -95,6 +102,7 @@ export const deleteUserData = async (
   await store.hDel(avatarsKey, [userId]);
   await store.hDel(joinedKey, [userId]);
   await store.hDel(mutedKey, [userId]);
+  await store.hDel(timerHiddenKey, [userId]);
   await store.hDel(hiddenKey, [userId]);
   await store.hDel(playersKey, [userId]);
   await store.hDel(goneKey, [userId]);

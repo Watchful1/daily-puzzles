@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CardId, PuzzleInfo } from '../../shared/api.ts';
 import { formatTime } from '../../shared/format.ts';
+import { hintedCards } from '../../shared/hints.ts';
 import { monotonicNow } from '../clock.ts';
 import { useApp } from '../hooks/useApp.ts';
 import { useGame } from '../hooks/useGame.ts';
@@ -72,6 +73,12 @@ const Round = ({ board, puzzle, onBack, onHowTo, onAgain }: RoundProps) => {
           Back
         </Button>
       }
+      hint={{
+        status: game.hintStatus,
+        marked: hintedCards(game.state.hint, game.state.found).length,
+        progress: game.state.found.length + game.hints,
+        onTake: game.takeHint,
+      }}
     />
   );
 };

@@ -10,6 +10,8 @@ import type { StatusMessage } from '../logic/status.ts';
 import type { Timer } from '../logic/timer.ts';
 import { lookKitById, useKit } from '../kit.ts';
 import { Button } from './Button.tsx';
+import type { HintControl } from './HintButton.tsx';
+import { HintButton } from './HintButton.tsx';
 import { MuteButton } from './MuteButton.tsx';
 import { TimerDisplay } from './TimerDisplay.tsx';
 
@@ -28,6 +30,8 @@ type GameViewProps = {
   banner?: ReactNode;
   /** A button in the header beside the rules button, such as "Back" from practice. */
   headerAction?: ReactNode;
+  /** The hint a player can take, while the puzzle is being played. */
+  hint?: HintControl | undefined;
 };
 
 const TONES: Record<StatusMessage['tone'], string> = {
@@ -40,13 +44,26 @@ type PlayAreaProps = {
   state: GameState;
   onTap: (card: CardId) => void;
   timer: Timer;
+  /** Items of the board that are not out yet (the walkthrough deals its board in parts). */
+  hidden?: readonly CardId[] | undefined;
+  /** Items the walkthrough's coach has ruled out, drawn dimmed. */
+  dimmed?: readonly CardId[] | undefined;
+  /** Items to draw blinking, because the walkthrough's coach is pointing at them. */
+  pulsing?: readonly CardId[] | undefined;
 };
 
 /**
  * The space left below the status line, measured and handed to the active look, which draws the
  * board and the found record in it. The game state is the same whichever look is showing.
  */
-const PlayArea = ({ state, timer, onTap }: PlayAreaProps) => {
+export const PlayArea = ({
+  state,
+  timer,
+  onTap,
+  hidden,
+  dimmed,
+  pulsing,
+}: PlayAreaProps) => {
   const { look } = useLook();
   const { PlayArea: LookPlayArea } = lookKitById(useKit(), look.id);
   const [setArea, area] = useElementSize();
@@ -57,6 +74,9 @@ const PlayArea = ({ state, timer, onTap }: PlayAreaProps) => {
           state={state}
           timer={timer}
           onTap={onTap}
+          hidden={hidden}
+          dimmed={dimmed}
+          pulsing={pulsing}
           width={area.width}
           height={area.height}
         />
@@ -79,16 +99,19 @@ export const GameView = ({
   action,
   banner,
   headerAction,
+  hint,
 }: GameViewProps) => {
   const app = useApp();
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const { look } = useLook();
   const { showsOwnTimer } = lookKitById(useKit(), look.id);
   const foundCount = Math.min(state.found.length, TERNS_PER_BOARD);
+  // Four buttons leave no room for the count in the narrowest view; the play area shows it too.
+  const crowded = hint !== undefined && headerAction !== undefined;
 
   return (
     <div className="flex h-full flex-col gap-0.5 p-2">
-      <header className="flex min-h-11 items-center justify-between gap-2">
+      <header className="relative flex min-h-11 items-center justify-between gap-2">
         <h1
           ref={headingRef}
           tabIndex={-1}
@@ -99,8 +122,11 @@ export const GameView = ({
         {!showsOwnTimer && (
           <div className="flex items-baseline gap-3">
             <TimerDisplay timer={timer} className="text-2xl font-bold" />
-            <span className="text-lg font-semibold text-muted tabular-nums">
-              <span aria-hidden="true">
+            <span className="text-lg font-semibold whitespace-nowrap text-muted tabular-nums">
+              <span
+                aria-hidden="true"
+                className={crowded ? 'max-[359px]:hidden' : ''}
+              >
                 {foundCount} / {TERNS_PER_BOARD}
               </span>
               <span className="sr-only">
@@ -113,6 +139,7 @@ export const GameView = ({
           className={`flex items-center gap-1 ${showsOwnTimer ? 'ml-auto' : ''}`}
         >
           {headerAction}
+          {hint !== undefined && !state.finished && <HintButton {...hint} />}
           <MuteButton />
           <Button size="compact" onClick={onHowTo} aria-label="How to play">
             <span className="flex items-center gap-1">

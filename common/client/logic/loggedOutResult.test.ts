@@ -11,6 +11,7 @@ const DATE = '2026-11-20';
 const KEPT: LoggedOutResult = {
   date: DATE,
   timeMs: 83_456,
+  hints: 0,
   board: FIXTURE_BOARD,
   terns: FIXTURE_TERNS,
   foundAtMs: FIXTURE_TERNS.map((_, i) => 10_000 * (i + 1)),
@@ -30,6 +31,7 @@ const init = (username: string | null): InitResponse => ({
   challengesLeft: 3,
   challengedBy: [],
   muted: null,
+  timerHidden: null,
   admin: false,
 });
 

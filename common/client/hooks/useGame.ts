@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CardId, TernIds } from '../../shared/api.ts';
+import type { CardId, Hint, TernIds } from '../../shared/api.ts';
+import { HINT_PENALTY_MS, nextHint } from '../../shared/hints.ts';
 import {
   getInit,
   isInternalError,
   isRetryableError,
   sendGuesses,
+  takeHint as requestHint,
 } from '../api.ts';
 import { monotonicNow } from '../clock.ts';
 import type { FoundList, GameAction, GameState } from '../logic/gameState.ts';
@@ -15,7 +17,12 @@ import { addConfirmed, decideRefresh } from '../logic/refresh.ts';
 import type { RankedOutcome, ResultData } from '../logic/result.ts';
 import { resultFromCompletion, resultFromLocalTime } from '../logic/result.ts';
 import type { Timer } from '../logic/timer.ts';
-import { elapsedMs, resumeTimer, stopTimer } from '../logic/timer.ts';
+import {
+  addPenalty,
+  elapsedMs,
+  resumeTimer,
+  stopTimer,
+} from '../logic/timer.ts';
 import { lookKitById, useKit } from '../kit.ts';
 import type { SoundName } from '../sound.ts';
 import { playSound } from '../sound.ts';
@@ -43,16 +50,38 @@ export type UseGameOptions = {
   found: readonly TernIds[];
   /** The split time of each tern in `found`, or null if unknown. */
   foundAtMs: readonly (number | null)[];
+  /** The attempt's clock, with the penalties of the hints already taken on it. */
   timer: Timer;
+  /** How many hints the attempt has already taken, and the one showing. None when left out. */
+  hints?: number;
+  hint?: Hint | null;
   /** Ranked games send each tern to the server. Others (practice, logged-out) stay local. */
   ranked: boolean;
 };
+
+/** Whether a hint can be asked for, and what became of the last request. */
+export type HintStatus =
+  /** A hint can be taken. */
+  | 'ready'
+  /** A request is on its way to the server. */
+  | 'busy'
+  /** The last request failed; another can be made. */
+  | 'failed'
+  /** Nothing more to give: the tern being hinted has all its hints, or the game is over. */
+  | 'none';
 
 export type GameHandle = {
   state: GameState;
   timer: Timer;
   queueStatus: QueueStatus;
   tap: (card: CardId) => void;
+  /** How many hints have been taken. Each has added HINT_PENALTY_MS to the timer. */
+  hints: number;
+  hintStatus: HintStatus;
+  /** Takes a hint: marks one more item and adds the penalty to the timer. */
+  takeHint: () => void;
+  /** Marks these items of a match, or none, at no cost (the walkthrough's guidance). */
+  showHint: (hint: Hint | null) => void;
   /** Set once the attempt is over: the server's ranked result, or the local time if unranked. */
   result: ResultData | null;
   /** The terns to show on the results screen: the server's list once it has recorded the win. */
@@ -83,8 +112,14 @@ export const useGame = (options: UseGameOptions): GameHandle => {
   const { look } = useLook();
   const { sewnSounds = false } = lookKitById(useKit(), look.id);
   const [state, setState] = useState(() =>
-    initialGameState(board, found, foundAtMs)
+    initialGameState(board, found, foundAtMs, options.hint ?? null)
   );
+  const [hints, setHints] = useState(options.hints ?? 0);
+  const hintsRef = useRef(hints);
+  const [hintRequest, setHintRequest] = useState<'idle' | 'busy' | 'failed'>(
+    'idle'
+  );
+  const hintBusyRef = useRef(false);
   const [timer, setTimer] = useState(options.timer);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [queueStatus, setQueueStatus] = useState<QueueStatus>('idle');
@@ -138,6 +173,23 @@ export const useGame = (options: UseGameOptions): GameHandle => {
     [ranked, sewnSounds]
   );
 
+  // Adopts a count of hints and the hint showing. Hints the timer has not counted yet (taken
+  // just now, or on another device) add their penalty to it.
+  const adoptHints = useCallback(
+    (count: number, hint: Hint | null) => {
+      const added = count - hintsRef.current;
+      if (added > 0) {
+        hintsRef.current = count;
+        setHints(count);
+        const updated = addPenalty(timerRef.current, added * HINT_PENALTY_MS);
+        timerRef.current = updated;
+        setTimer(updated);
+      }
+      if (added >= 0) apply({ type: 'hint', hint });
+    },
+    [apply]
+  );
+
   // Asks the server what it has recorded and adopts it. Resolves false if the server could not
   // be reached.
   const refreshFromServer = useCallback(async (): Promise<boolean> => {
@@ -157,6 +209,7 @@ export const useGame = (options: UseGameOptions): GameHandle => {
           timeMs: attempt.timeMs,
           rank: attempt.rank,
           totalPlayers: init.totalPlayers,
+          hints: attempt.hints,
           percentile: attempt.percentile,
           newBest: attempt.newBest,
           stats: init.stats,
@@ -187,8 +240,11 @@ export const useGame = (options: UseGameOptions): GameHandle => {
         pending: queueRef.current?.pending() ?? [],
       });
     }
+    if (attempt.status === 'in_progress' && attempt.hints > hintsRef.current) {
+      adoptHints(attempt.hints, attempt.hint);
+    }
     return true;
-  }, [apply]);
+  }, [apply, adoptHints]);
 
   useEffect(() => {
     if (!ranked) return;
@@ -271,11 +327,52 @@ export const useGame = (options: UseGameOptions): GameHandle => {
     [apply]
   );
 
+  // A ranked hint is the server's to give, so that its penalty is on the ranked time; an
+  // unranked one is worked out here by the same rule.
+  const takeHint = useCallback(() => {
+    const current = stateRef.current;
+    if (current.finished || hintBusyRef.current) return;
+    if (nextHint(current.board, current.found, current.hint) === null) return;
+    if (!ranked) {
+      adoptHints(
+        hintsRef.current + 1,
+        nextHint(current.board, current.found, current.hint)
+      );
+      return;
+    }
+    hintBusyRef.current = true;
+    setHintRequest('busy');
+    requestHint(current.found, hintsRef.current)
+      .then((response) => {
+        adoptHints(response.hints, response.hint);
+        setHintRequest('idle');
+      })
+      .catch(() => {
+        setHintRequest('failed');
+      })
+      .finally(() => {
+        hintBusyRef.current = false;
+      });
+  }, [ranked, adoptHints]);
+
+  const showHint = useCallback(
+    (hint: Hint | null) => apply({ type: 'hint', hint }),
+    [apply]
+  );
+
+  let hintStatus: HintStatus = hintRequest === 'idle' ? 'ready' : hintRequest;
+  if (
+    state.finished ||
+    nextHint(state.board, state.found, state.hint) === null
+  ) {
+    hintStatus = 'none';
+  }
+
   let result: ResultData | null = null;
   if (ranked) {
     if (outcome) result = resultFromCompletion(outcome.completion);
   } else if (state.finished) {
-    result = resultFromLocalTime(elapsedMs(timer, 0));
+    result = resultFromLocalTime(elapsedMs(timer, 0), hints);
   }
 
   return {
@@ -283,6 +380,10 @@ export const useGame = (options: UseGameOptions): GameHandle => {
     timer,
     queueStatus,
     tap,
+    hints,
+    hintStatus,
+    takeHint,
+    showHint,
     result,
     terns: ranked && outcome ? outcome.found : state.found,
     foundAtMs: ranked && outcome ? outcome.foundAtMs : state.foundAtMs,

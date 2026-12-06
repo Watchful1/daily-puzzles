@@ -3,12 +3,13 @@ import type { AppInfo } from '../../shared/apps.ts';
 import { upperFirst } from '../../shared/apps.ts';
 import type { CardId } from '../../shared/api.ts';
 import { cardFromId } from '../../shared/cards.ts';
+import { hintedCards } from '../../shared/hints.ts';
 import type { GameState } from './gameState.ts';
 import type { QueueStatus } from './guessQueue.ts';
 import type { Look } from './looks.ts';
 import { propertyWord, shownProperties } from './looks.ts';
 import type { Palette } from './palette.ts';
-import { mixedText, relationOf } from './tutorialStory.ts';
+import { mixedText, relationOf } from './relations.ts';
 
 export type StatusMessage = {
   text: string;
@@ -113,6 +114,18 @@ export const gameStatus = (
     return {
       text: `${upperFirst(app.match)} found!`,
       tone: 'good',
+      announce: true,
+    };
+  }
+  const hinted = hintedCards(state.hint, state.found).length;
+  if (hinted > 0) {
+    const noun = words?.look.noun ?? 'one';
+    return {
+      text:
+        hinted === 1
+          ? `Hint: the marked ${noun} is in a ${app.match} you haven't found`
+          : `Hint: the two marked ${nouns} are in the same ${app.match}`,
+      tone: 'info',
       announce: true,
     };
   }

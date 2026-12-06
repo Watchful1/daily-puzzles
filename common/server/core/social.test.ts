@@ -379,8 +379,8 @@ void test('a challenge is settled once, however often the follow-up runs', async
   const env = await withAlice();
   ok(await challenge(env, alice, 'bob'));
   await finishPuzzle(env, bob, puzzle, 20_000);
-  await settleIncoming(env.deps, puzzle, bob, 20_000);
-  await settleIncoming(env.deps, puzzle, bob, 10_000);
+  await settleIncoming(env.deps, puzzle, bob, 20_000, 0);
+  await settleIncoming(env.deps, puzzle, bob, 10_000, 0);
   assert.equal(env.app.replies.length, 1);
   const init = await getInit(env.deps, { player: alice, puzzle });
   assert.equal(init.challenges[0]?.theirTimeMs, 20_000);

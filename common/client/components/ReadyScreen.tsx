@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import type { IncomingChallenge } from '../../shared/api.ts';
 import { useFocusOnMount } from '../hooks/useFocusOnMount.ts';
 import { useApp } from '../hooks/useApp.ts';
@@ -9,13 +8,10 @@ import { incomingReadyLine } from '../logic/challenges.ts';
 import { ternDefinition, playersLine } from '../logic/copy.ts';
 import { EXAMPLE_TERN } from '../logic/examples.ts';
 import { asDealt } from '../logic/looks.ts';
-import { markTutorialSeen, readTutorialSeen } from '../logic/tutorialSeen.ts';
 import { Button } from './Button.tsx';
 import { ItemView } from './ItemView.tsx';
-import { Modal } from './Modal.tsx';
 import { MuteButton } from './MuteButton.tsx';
 import { LookSwitch } from './LookSwitch.tsx';
-import { TutorialPlayer } from './TutorialPlayer.tsx';
 
 type ReadyScreenProps = {
   title: string;
@@ -28,8 +24,10 @@ type ReadyScreenProps = {
   onLogin: () => void;
   /** False for an older puzzle, which gets a note that it will not change the streak. */
   isCurrent: boolean;
-  /** True for a player who has finished a puzzle before: the tutorial stays out of their way. */
-  returning: boolean;
+  /** True for a new player who has not done the walkthrough: it is the main button, above Play. */
+  offerWalkthrough: boolean;
+  /** Opens the walkthrough. */
+  onWalkthrough: () => void;
   /** The viewer's streak of daily puzzles, shown for the current puzzle; 0 for none. */
   streak: number;
   /** Players who challenged the viewer; the fastest is called out above the rules. */
@@ -44,6 +42,8 @@ type ReadyScreenProps = {
 const NOTE_HEIGHT = 60;
 /** Height the page needs with only its essentials, before notes. */
 const BASE_HEIGHT = 300;
+/** The extra height of the walkthrough's button and line when it is offered above Play. */
+const OFFER_HEIGHT = 64;
 /** Height of the Look control, of the card colours under it, and of the example tern. */
 const LOOK_HEIGHT = 72;
 const PALETTE_HEIGHT = 68;
@@ -58,7 +58,8 @@ const ROUND_EXAMPLE_HEIGHT = 56;
  * The first screen, which is also what the post shows in a feed: what the puzzle is, a short
  * how-to and a Play button. It never scrolls, so the look's picture of the game, the Look switch
  * (with the colours under it), the example and the longer rules (behind "How to play") appear
- * only when the web view is tall enough. The board stays hidden until Play is pressed.
+ * only when the web view is tall enough. The board stays hidden until Play is pressed. A new
+ * player is offered the walkthrough first, with Play under it.
  */
 export const ReadyScreen = ({
   title,
@@ -68,7 +69,8 @@ export const ReadyScreen = ({
   unrankedTime,
   onLogin,
   isCurrent,
-  returning,
+  offerWalkthrough,
+  onWalkthrough,
   streak,
   challengedBy,
   starting,
@@ -80,16 +82,6 @@ export const ReadyScreen = ({
   const app = useApp();
   const kit = useKit();
   const { look } = useLook();
-  // The tutorial opens by itself the first time this device reaches this screen, unless the
-  // player has finished a puzzle before. Opening it never starts the game; the board stays hidden
-  // until Play is pressed.
-  const [tutorial, setTutorial] = useState<'closed' | 'first' | 'chosen'>(() =>
-    readTutorialSeen() || returning ? 'closed' : 'first'
-  );
-  useEffect(() => {
-    if (tutorial === 'first') markTutorialSeen();
-  }, [tutorial]);
-  const closeTutorial = () => setTutorial('closed');
   const { height } = useViewport();
   const challengeLine = incomingReadyLine(challengedBy);
   const notes =
@@ -97,7 +89,11 @@ export const ReadyScreen = ({
     (isCurrent ? 0 : 1) +
     (error ? 1 : 0) +
     (challengeLine === null ? 0 : 1);
-  const spare = height - BASE_HEIGHT - notes * NOTE_HEIGHT;
+  const spare =
+    height -
+    BASE_HEIGHT -
+    notes * NOTE_HEIGHT -
+    (offerWalkthrough ? OFFER_HEIGHT : 0);
   const showDefinition = spare >= -20;
   // In order of priority: the Look control, the colours under it, the picture, then the example.
   const { Hero } = lookKitById(kit, look.id);
@@ -191,13 +187,11 @@ export const ReadyScreen = ({
         </div>
       )}
       <div className="flex justify-center gap-2">
-        <Button
-          size="compact"
-          variant={returning ? 'secondary' : 'primary'}
-          onClick={() => setTutorial('chosen')}
-        >
-          ▶ Watch the tutorial
-        </Button>
+        {!offerWalkthrough && (
+          <Button size="compact" onClick={onWalkthrough}>
+            Learn to play
+          </Button>
+        )}
         <Button size="compact" onClick={onHowTo}>
           How to play
         </Button>
@@ -214,13 +208,35 @@ export const ReadyScreen = ({
             {error}
           </p>
         )}
+        {offerWalkthrough && (
+          <>
+            <Button
+              variant="primary"
+              className="text-lg"
+              onClick={onWalkthrough}
+              disabled={starting}
+            >
+              Learn to play
+            </Button>
+            <p className="text-center text-xs text-muted">
+              New here? Try a practice puzzle first. It goes one step at a time
+              and has no timer.
+            </p>
+          </>
+        )}
         <Button
-          variant="primary"
-          className="text-lg"
+          variant={offerWalkthrough ? 'secondary' : 'primary'}
+          className={offerWalkthrough ? '' : 'text-lg'}
           onClick={onStart}
           disabled={starting}
         >
-          {starting ? 'Starting…' : error !== null ? 'Try again' : 'Play'}
+          {starting
+            ? 'Starting…'
+            : error !== null
+              ? 'Try again'
+              : offerWalkthrough
+                ? `Skip to the puzzle`
+                : 'Play'}
         </Button>
         <p className="text-center text-xs text-muted">
           {isCurrent && streak > 0 && (
@@ -229,16 +245,6 @@ export const ReadyScreen = ({
           The timer starts when you press Play and keeps running if you leave.
         </p>
       </div>
-      {tutorial !== 'closed' && (
-        <Modal title="Quick tutorial" onClose={closeTutorial}>
-          <TutorialPlayer
-            exitLabel={tutorial === 'first' ? 'Skip' : 'Close'}
-            onExit={closeTutorial}
-            doneLabel="Got it"
-            onDone={closeTutorial}
-          />
-        </Modal>
-      )}
     </div>
   );
 };

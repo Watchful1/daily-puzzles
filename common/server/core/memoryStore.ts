@@ -60,6 +60,9 @@ export const createMemoryStore = (): MemoryStore => {
     else if (op.kind === 'zRem') {
       zsets.get(op.key)?.delete(op.member);
       touch(op.key);
+    } else if (op.kind === 'hDel') {
+      hashes.get(op.key)?.delete(op.field);
+      touch(op.key);
     } else {
       strings.delete(op.key);
       hashes.delete(op.key);

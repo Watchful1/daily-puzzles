@@ -24,13 +24,20 @@
 //                                          timeMs        set once, when the sixth tern is found
 //                                          newBest       "1" if the completion set the best time
 //                                          shared        "1" once the time has been commented
+//                                          hints         how many hints the player has taken;
+//                                                        each adds HINT_PENALTY_MS to the time
+//                                          hint          JSON { tern, shown } of the hint last
+//                                                        taken (see hints.ts)
 //   tern:lb:<date>                 zset    member = userId (or "gone:<random>" for a player
 //                                          whose account was deleted, so the others keep their
 //                                          places),
-//                                          score = timeMs + finishOrder / 1e6 (lower is better;
+//                                          score = timeMs + finishOrder / 1e6 (timeMs includes
+//                                          the hint penalties; lower is better;
 //                                          finishOrder is the number of players already on that
 //                                          leaderboard, so an earlier finisher ranks ahead on
 //                                          equal times)
+//   tern:hints:<date>              hash    leaderboard member -> how many hints they took, for
+//                                          the finishers who took any
 //   tern:players                   hash    userId -> "1" once the player has started a puzzle, so
 //                                          that a player who never finishes is still known to the
 //                                          sweep for deleted accounts
@@ -44,6 +51,8 @@
 //                                          through the app (Reddit cannot be asked)
 //   tern:muted                     hash    userId -> "1" (sounds off) or "0" (on), once the player
 //                                          has chosen; no field before that
+//   tern:notimer                   hash    userId -> "1" (timer hidden while playing) or "0"
+//                                          (shown), once the player has chosen; no field before
 //   tern:hidden                    hash    userId -> "1" while the player has hidden themselves from
 //                                          the leaderboards; no field otherwise. Their times stay
 //                                          in tern:lb:<date> and are still listed; other players
@@ -72,12 +81,14 @@ export const postKey = (postId: string): string => `tern:post:${postId}`;
 export const attemptKey = (date: string, userId: string): string =>
   `tern:attempt:${date}:${userId}`;
 export const leaderboardKey = (date: string): string => `tern:lb:${date}`;
+export const hintsKey = (date: string): string => `tern:hints:${date}`;
 export const statsKey = (userId: string): string => `tern:stats:${userId}`;
 export const doneKey = (userId: string): string => `tern:done:${userId}`;
 export const nameIdsKey = 'tern:ids';
 export const avatarsKey = 'tern:avatars';
 export const joinedKey = 'tern:joined';
 export const mutedKey = 'tern:muted';
+export const timerHiddenKey = 'tern:notimer';
 export const hiddenKey = 'tern:hidden';
 export const challengesByKey = (date: string, challengerId: string): string =>
   `tern:chal:${date}:by:${challengerId}`;

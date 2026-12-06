@@ -12,9 +12,13 @@ Three cards make a tern when, for each feature, the three cards are either all t
 2. Tap three cards you think make a tern. A wrong guess costs no time, but the cards shake for about half a second.
 3. Find all six terns to finish. Your time goes on that day's leaderboard, and the results screen lists your six terns with the time you found each one (the last matches your finishing time).
 
-A short animated tutorial plays the first time you open the game, and you can watch it again from How to play.
+New players are offered a walkthrough first: a whole practice puzzle with no timer, dealt three cards at a time, that explains every guess. How to play has the written rules.
 
 The whole game is played in the post itself, and the post never scrolls: the rules, your result, your six terns and the leaderboard each fit on their own view.
+
+If you get stuck, Hint marks one card of a tern you haven't found, and a second card of the same tern if you ask again. Each hint adds 30 seconds to your time, and the leaderboard and your comments show how many you took.
+
+Tap the timer to hide it if you'd rather not watch it; your time still counts. Tap it again to bring it back.
 
 The clock keeps running if you leave the post, close the app or lose your connection: your time is measured from when you started to when the app records your sixth tern. Only your first finish of each puzzle is ranked. You can play it again for practice, but a replay is not ranked. Old puzzles stay open and keep their own leaderboards.
 

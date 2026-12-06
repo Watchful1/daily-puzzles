@@ -14,6 +14,7 @@ import {
   joinedKey,
   metaKey,
   mutedKey,
+  timerHiddenKey,
   namesKey,
   playersKey,
 } from './keys.ts';
@@ -41,7 +42,9 @@ type Answer = 'exists' | 'gone' | 'unknown';
 const knownUserIds = async (deps: Deps): Promise<string[]> => {
   const { store } = deps;
   const keys = await Promise.all(
-    [playersKey, namesKey, mutedKey, joinedKey].map((key) => store.hKeys(key))
+    [playersKey, namesKey, mutedKey, timerHiddenKey, joinedKey].map((key) =>
+      store.hKeys(key)
+    )
   );
   return [...new Set(keys.flat())].sort();
 };

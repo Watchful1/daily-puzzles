@@ -16,10 +16,14 @@ import type {
   ShareResponse,
   HiddenRequest,
   HiddenResponse,
+  HintRequest,
+  HintResponse,
   SoundRequest,
   SoundResponse,
   StartResponse,
   TernIds,
+  TimerRequest,
+  TimerResponse,
 } from '../shared/api.ts';
 import { isRecord } from '../shared/guards.ts';
 import type { Guard } from './logic/guards.ts';
@@ -35,8 +39,10 @@ import {
   isLeaderboardResponse,
   isShareResponse,
   isHiddenResponse,
+  isHintResponse,
   isSoundResponse,
   isStartResponse,
+  isTimerResponse,
 } from './logic/guards.ts';
 import { isRetryableFailure } from './logic/retry.ts';
 
@@ -202,6 +208,18 @@ export const sendGuesses = (
   return request('/api/guess', isGuessResponse, body, GUESS_TIMEOUT_MS);
 };
 
+/**
+ * Takes a hint on the ranked attempt. `found` is every tern found so far, confirmed or not, and
+ * `have` the number of hints already taken, so a repeated request never takes a second one.
+ */
+export const takeHint = (
+  found: TernIds[],
+  have: number
+): Promise<HintResponse> => {
+  const body: HintRequest = { found, have };
+  return request('/api/hint', isHintResponse, body, GUESS_TIMEOUT_MS);
+};
+
 export const getLeaderboard = (): Promise<LeaderboardResponse> =>
   request('/api/leaderboard', isLeaderboardResponse);
 
@@ -237,6 +255,12 @@ export const sendChallenge = (
 export const saveSoundChoice = (muted: boolean): Promise<SoundResponse> => {
   const body: SoundRequest = { muted };
   return request('/api/sound', isSoundResponse, body);
+};
+
+/** Saves whether the player has the timer hidden while playing. Refused when logged out. */
+export const saveTimerChoice = (hidden: boolean): Promise<TimerResponse> => {
+  const body: TimerRequest = { hidden };
+  return request('/api/timer', isTimerResponse, body);
 };
 
 /** Hides the player from every leaderboard, or shows them again. Refused when logged out. */

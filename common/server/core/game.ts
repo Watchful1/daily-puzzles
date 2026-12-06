@@ -4,6 +4,8 @@ import type {
   Completion,
   GuessResponse,
   GuessResult,
+  Hint,
+  HintResponse,
   InitResponse,
   LeaderboardEntry,
   LeaderboardResponse,
@@ -19,6 +21,7 @@ import {
 } from '../../shared/cards.ts';
 import { LEADERBOARD_SIZE, MAX_TIME_MS } from '../../shared/constants.ts';
 import { shareCommentText } from '../../shared/format.ts';
+import { hintPenaltyMs, hintedCards, nextHint } from '../../shared/hints.ts';
 import { nextPuzzleAt } from '../../shared/puzzle.ts';
 import { readAvatars, refreshAvatar } from './avatars.ts';
 import { bestEffort } from './bestEffort.ts';
@@ -37,7 +40,9 @@ import {
   doneKey,
   joinedKey,
   hiddenKey,
+  hintsKey,
   mutedKey,
+  timerHiddenKey,
   leaderboardKey,
   nameIdsKey,
   playersKey,
@@ -47,6 +52,7 @@ import {
 import { logError } from './log.ts';
 import {
   MAX_GUESS_BATCH,
+  parseHint,
   parseNumber,
   parseSplitList,
   parseTernList,
@@ -77,7 +83,25 @@ export type StoredAttempt = {
   /** True if the completion set the player's best time. Attempts from before it was stored read false. */
   newBest: boolean;
   shared: boolean;
+  /** How many hints the player has taken; each adds HINT_PENALTY_MS to the time. */
+  hints: number;
+  /** The hint last taken, or null if none. Its tern may have been found since. */
+  hint: Hint | null;
 };
+
+/** The hint an attempt has showing: the one last taken, until its tern is found. */
+const shownHint = (stored: StoredAttempt): Hint | null =>
+  hintedCards(stored.hint, stored.found).length === 0 ? null : stored.hint;
+
+/**
+ * The time on an attempt's clock at `now`: the time since it started plus the penalty of every
+ * hint taken, and never more than MAX_TIME_MS.
+ */
+const elapsedOf = (stored: StoredAttempt, now: number): number =>
+  Math.min(
+    MAX_TIME_MS,
+    Math.max(0, now - stored.startedAt) + hintPenaltyMs(stored.hints)
+  );
 
 export type StoredStats = {
   played: number;
@@ -104,6 +128,8 @@ export const readAttempt = async (
     timeMs: timeMs >= 0 ? timeMs : null,
     newBest: hash['newBest'] === '1',
     shared: hash['shared'] === '1',
+    hints: Math.max(0, Math.floor(parseNumber(hash['hints'], 0))),
+    hint: parseHint(hash['hint']),
   };
 };
 
@@ -184,6 +210,7 @@ const completedAttempt = async (
   found: stored.found,
   foundAtMs: stored.foundAtMs,
   timeMs,
+  hints: stored.hints,
   rank: await rankOf(deps, puzzle, player),
   percentile: (await readStanding(deps, puzzle, player.id)).percentile,
   newBest: stored.newBest,
@@ -218,17 +245,20 @@ export const getInit = async (
       challengesLeft: 0,
       challengedBy: [],
       muted: null,
+      timerHidden: null,
       admin: false,
     };
   }
-  const [stored, stats, joined, muted, outgoing, incoming] = await Promise.all([
-    readAttempt(deps, puzzle, player.id),
-    readStats(deps, player.id),
-    store.hGet(joinedKey, player.id),
-    store.hGet(mutedKey, player.id),
-    readOutgoing(deps, puzzle, player.id),
-    readIncoming(deps, puzzle, player.name),
-  ]);
+  const [stored, stats, joined, muted, timerHidden, outgoing, incoming] =
+    await Promise.all([
+      readAttempt(deps, puzzle, player.id),
+      readStats(deps, player.id),
+      store.hGet(joinedKey, player.id),
+      store.hGet(mutedKey, player.id),
+      store.hGet(timerHiddenKey, player.id),
+      readOutgoing(deps, puzzle, player.id),
+      readIncoming(deps, puzzle, player.name),
+    ]);
   let attempt: Attempt = { status: 'not_started' };
   if (stored && stored.timeMs !== null) {
     attempt = await completedAttempt(
@@ -246,6 +276,8 @@ export const getInit = async (
       foundAtMs: stored.foundAtMs,
       startedAt: stored.startedAt,
       serverNow: now(),
+      hints: stored.hints,
+      hint: shownHint(stored),
     };
   }
   return {
@@ -261,6 +293,7 @@ export const getInit = async (
     challengesLeft: challengesLeft(outgoing),
     challengedBy: await toIncomingChallenges(deps, incoming),
     muted: muted === undefined ? null : muted === '1',
+    timerHidden: timerHidden === undefined ? null : timerHidden === '1',
     admin: isAdmin(deps, player),
   };
 };
@@ -273,7 +306,15 @@ export const startAttempt = async (
   const board: CardId[] = boardFor(deps.app, puzzle.date);
   const serverNow = deps.now();
   if (!player) {
-    return { board, found: [], foundAtMs: [], startedAt: serverNow, serverNow };
+    return {
+      board,
+      found: [],
+      foundAtMs: [],
+      startedAt: serverNow,
+      serverNow,
+      hints: 0,
+      hint: null,
+    };
   }
 
   // Only the first call writes; later calls read the same start time back.
@@ -290,11 +331,93 @@ export const startAttempt = async (
     foundAtMs: stored?.foundAtMs ?? [],
     startedAt: stored?.startedAt ?? serverNow,
     serverNow,
+    hints: stored?.hints ?? 0,
+    hint: stored ? shownHint(stored) : null,
   };
+};
+
+/**
+ * Takes a hint on the player's attempt (see HintRequest): records the hint now showing and
+ * counts it, which adds its penalty to the attempt's clock from then on.
+ */
+export const takeHint = async (
+  deps: Deps,
+  input: {
+    player: Player | null;
+    puzzle: PuzzleRef;
+    /** Every tern the client says it has found; only real terns of the board count. */
+    found: readonly TernIds[];
+    /** How many hints the client knows it has taken. */
+    have: number;
+  }
+): Promise<Result<HintResponse>> => {
+  const { player, puzzle } = input;
+  if (!player) return fail(401, 'unauthorized', 'Log in to play');
+  const board = boardFor(deps.app, puzzle.date);
+  const claimed = input.found.filter(
+    (tern) => tern.every((id) => board.includes(id)) && isTern(...tern)
+  );
+  const key = attemptKey(puzzle.date, player.id);
+  const answer = (stored: StoredAttempt): Result<HintResponse> =>
+    succeed({ hints: stored.hints, hint: shownHint(stored) });
+
+  for (let tries = 0; tries < MAX_TRANSACTION_ATTEMPTS; tries += 1) {
+    const box: { result: Result<HintResponse> | null; wrote: boolean } = {
+      result: null,
+      wrote: false,
+    };
+    const committed = await deps.store.transact([key], async () => {
+      box.wrote = false;
+      const stored = await readAttempt(deps, puzzle, player.id);
+      if (!stored) {
+        box.result = fail(409, 'not_started', 'Start the puzzle first');
+        return null;
+      }
+      if (stored.timeMs !== null) {
+        box.result = fail(
+          409,
+          'already_completed',
+          'This puzzle is already completed'
+        );
+        return null;
+      }
+      const known = [
+        ...stored.found,
+        ...claimed.filter((tern) => !hasTern(stored.found, ternKey(tern))),
+      ];
+      // A request that is behind the recorded count is a repeat: it takes nothing.
+      const hint =
+        stored.hints === input.have
+          ? nextHint(board, known, stored.hint)
+          : null;
+      if (hint === null) {
+        box.result = answer(stored);
+        return null;
+      }
+      const hints = stored.hints + 1;
+      box.result = succeed({ hints, hint });
+      box.wrote = true;
+      return [
+        {
+          kind: 'hSet',
+          key,
+          fields: { hints: String(hints), hint: JSON.stringify(hint) },
+        },
+      ];
+    });
+    if (box.result !== null && (committed || !box.wrote)) return box.result;
+    // Not reported as committed. If the hint is recorded all the same, that is the answer.
+    const stored = await readAttempt(deps, puzzle, player.id);
+    if (stored && stored.timeMs === null && stored.hints > input.have) {
+      return answer(stored);
+    }
+  }
+  return retryLater();
 };
 
 type Completing = {
   timeMs: number;
+  hints: number;
   stats: StoredStats;
   latest: number;
   newBest: boolean;
@@ -387,11 +510,13 @@ const completionOf = async (
   puzzle: PuzzleRef,
   player: Player,
   timeMs: number,
+  hints: number,
   newBest: boolean,
   stats: StoredStats,
   latestNumber: number
 ): Promise<Completion> => ({
   timeMs,
+  hints,
   rank: await rankOf(deps, puzzle, player),
   totalPlayers: await deps.store.zCard(leaderboardKey(puzzle.date)),
   percentile: (await readStanding(deps, puzzle, player.id)).percentile,
@@ -410,6 +535,7 @@ const afterCompletion = async (
   puzzle: PuzzleRef,
   player: Player,
   timeMs: number,
+  hints: number,
   played: number
 ): Promise<void> => {
   await Promise.all([
@@ -417,7 +543,7 @@ const afterCompletion = async (
       deps.reddit.setPlayedFlair(player.name, played)
     ),
     refreshAvatar(deps, player),
-    settleIncoming(deps, puzzle, player, timeMs),
+    settleIncoming(deps, puzzle, player, timeMs, hints),
   ]);
 };
 
@@ -447,7 +573,14 @@ const responseFromStored = async (
   ]);
   // The completion may have been committed by a request whose own success was not reported, so
   // its follow-up work is run here too; both parts are safe to repeat.
-  await afterCompletion(deps, puzzle, player, stored.timeMs, stats.played);
+  await afterCompletion(
+    deps,
+    puzzle,
+    player,
+    stored.timeMs,
+    stored.hints,
+    stats.played
+  );
   return {
     results,
     found: stored.found,
@@ -457,6 +590,7 @@ const responseFromStored = async (
       puzzle,
       player,
       stored.timeMs,
+      stored.hints,
       stored.newBest,
       stats,
       latestNumber
@@ -550,10 +684,7 @@ export const submitGuess = async (
         box.step = { kind: 'nothing_new', plan: next };
         return null;
       }
-      const elapsedMs = Math.min(
-        MAX_TIME_MS,
-        Math.max(0, now() - stored.startedAt)
-      );
+      const elapsedMs = elapsedOf(stored, now());
       const completes = next.found.length >= TERNS_PER_BOARD;
       const foundAtMs = withSplits(
         stored.foundAtMs,
@@ -625,11 +756,24 @@ export const submitGuess = async (
         },
         { kind: 'hSet', key: stats, fields: statsFields(after) }
       );
+      if (stored.hints > 0) {
+        ops.push({
+          kind: 'hSet',
+          key: hintsKey(puzzle.date),
+          fields: { [player.id]: String(stored.hints) },
+        });
+      }
       box.step = {
         kind: 'recorded',
         plan: next,
         foundAtMs,
-        completing: { timeMs, stats: after, latest, newBest },
+        completing: {
+          timeMs,
+          hints: stored.hints,
+          stats: after,
+          latest,
+          newBest,
+        },
       };
       return ops;
     });
@@ -651,6 +795,7 @@ export const submitGuess = async (
           puzzle,
           player,
           completing.timeMs,
+          completing.hints,
           completing.stats.played
         );
       }
@@ -664,6 +809,7 @@ export const submitGuess = async (
               puzzle,
               player,
               completing.timeMs,
+              completing.hints,
               completing.newBest,
               completing.stats,
               completing.latest
@@ -703,12 +849,15 @@ export const getLeaderboard = async (
     store.zCard(key),
   ]);
   const members = lowest.map((entry) => entry.member);
-  const [names, avatars, hidden, hideMe] = await Promise.all([
+  const [names, avatars, hidden, hints, hideMe] = await Promise.all([
     store.hMGet(namesKey, members),
     readAvatars(deps, members),
     members.length === 0
       ? Promise.resolve([])
       : store.hMGet(hiddenKey, members),
+    members.length === 0
+      ? Promise.resolve([])
+      : store.hMGet(hintsKey(puzzle.date), members),
     player === null
       ? Promise.resolve(undefined)
       : store.hGet(hiddenKey, player.id),
@@ -724,6 +873,7 @@ export const getLeaderboard = async (
       rank: index + 1,
       username: nameless ? HIDDEN_NAME : (names[index] ?? DELETED_NAME),
       timeMs: scoreTimeMs(entry.score),
+      hints: parseNumber(hints[index], 0),
       isMe,
       avatarUrl: nameless ? null : (avatars[index] ?? null),
       hidden: isHidden,
@@ -732,15 +882,17 @@ export const getLeaderboard = async (
 
   let me: LeaderboardEntry | null = null;
   if (player) {
-    const [score, index] = await Promise.all([
+    const [score, index, myHints] = await Promise.all([
       store.zScore(key, player.id),
       store.zRank(key, player.id),
+      store.hGet(hintsKey(puzzle.date), player.id),
     ]);
     if (score !== undefined && index !== undefined) {
       me = {
         rank: index + 1,
         username: player.name,
         timeMs: scoreTimeMs(score),
+        hints: parseNumber(myHints, 0),
         isMe: true,
         avatarUrl: (await readAvatars(deps, [player.id]))[0] ?? null,
         hidden: iAmHidden,
@@ -774,6 +926,7 @@ export const currentShareText = async (
   return shareCommentText(deps.app, {
     puzzleNumber: puzzle.number,
     timeMs: stored.timeMs,
+    hints: stored.hints,
     rank,
     totalPlayers,
     percentile: standing.percentile,

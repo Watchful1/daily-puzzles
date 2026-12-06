@@ -37,6 +37,15 @@
   height: 100%;
 }
 
+/* Hinted: the pulsing blue ring, before the rules below so that each of their looks wins. */
+.patch-btn[data-hint='true'] {
+  z-index: 1;
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 0 0 6px #2f9bff;
+  animation: tern-hint-pulse 1.4s ease-in-out infinite;
+}
+
 .patch-btn[data-flash='true'] {
   box-shadow: 0 0 0 4px var(--ok);
   animation: tern-pop 0.7s ease-out;
@@ -547,6 +556,9 @@
   .quilting-thread[data-sewn='true'],
   .quilt-under-flick,
   .quilting-run {
+    animation: none;
+  }
+  .patch-btn[data-hint='true'] {
     animation: none;
   }
   .patch-btn[data-repeat='true'],

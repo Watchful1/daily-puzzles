@@ -19,7 +19,7 @@ import {
 import type { StoredChallenge } from './challenges.ts';
 import { readAttempt } from './game.ts';
 import type { MessageInput } from './game.ts';
-import { hiddenKey, joinedKey, mutedKey } from './keys.ts';
+import { hiddenKey, joinedKey, mutedKey, timerHiddenKey } from './keys.ts';
 import { logError } from './log.ts';
 import type { UserActions } from './redditActions.ts';
 import { MAX_CHALLENGES_PER_PUZZLE } from '../../shared/constants.ts';
@@ -150,6 +150,7 @@ export const sendChallenge = async (
     friend,
     puzzleNumber: puzzle.number,
     timeMs: stored.timeMs,
+    hints: stored.hints,
     message: input.message,
   });
   if (text !== input.preview) {
@@ -167,10 +168,12 @@ export const sendChallenge = async (
     challenged: lower,
     challengedName: friend,
     timeMs: stored.timeMs,
+    hints: stored.hints,
     commentId: '',
     createdAt: deps.now(),
     result: 'pending',
     theirTimeMs: null,
+    theirHints: 0,
   };
   const claim = await claimChallenge(deps, puzzle, record);
   if (claim.status === 'duplicate') {
@@ -227,6 +230,19 @@ export const saveSoundChoice = async (
   const { player } = input;
   if (!player) return fail(401, 'unauthorized', 'Log in to save this');
   await deps.store.hSet(mutedKey, { [player.id]: input.muted ? '1' : '0' });
+  return succeed({ status: 'ok' });
+};
+
+/** Remembers whether the player has the timer hidden while playing, on any device. */
+export const saveTimerChoice = async (
+  deps: Deps,
+  input: { player: Player | null; hidden: boolean }
+): Promise<Result<{ status: 'ok' }>> => {
+  const { player } = input;
+  if (!player) return fail(401, 'unauthorized', 'Log in to save this');
+  await deps.store.hSet(timerHiddenKey, {
+    [player.id]: input.hidden ? '1' : '0',
+  });
   return succeed({ status: 'ok' });
 };
 

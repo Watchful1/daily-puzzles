@@ -15,12 +15,22 @@ export const startTimer = (baseMs: number, localNow: number): Timer => ({
   stoppedAt: null,
 });
 
-/** Resumes from the server's clocks: elapsed at response time is serverNow - startedAt. */
+/**
+ * Resumes from the server's clocks: elapsed at response time is serverNow - startedAt, plus
+ * `penaltyMs`, the time the hints taken so far have added.
+ */
 export const timerFromServer = (
   serverStartedAt: number,
   serverNow: number,
-  localNow: number
-): Timer => startTimer(serverNow - serverStartedAt, localNow);
+  localNow: number,
+  penaltyMs = 0
+): Timer => startTimer(serverNow - serverStartedAt + penaltyMs, localNow);
+
+/** The timer with `penaltyMs` more on it, running or stopped. */
+export const addPenalty = (timer: Timer, penaltyMs: number): Timer => ({
+  ...timer,
+  baseMs: timer.baseMs + Math.max(0, penaltyMs),
+});
 
 export const elapsedMs = (timer: Timer, localNow: number): number =>
   timer.baseMs + Math.max(0, (timer.stoppedAt ?? localNow) - timer.startedAt);

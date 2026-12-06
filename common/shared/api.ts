@@ -24,11 +24,23 @@ export type PlayerStats = {
   played: number;
 };
 
+/**
+ * The hint a player has showing: `shown` items of `tern` (its first, or its first two) are
+ * marked on the board until that tern is found. See hints.ts.
+ */
+export type Hint = {
+  tern: TernIds;
+  shown: number;
+};
+
 export type LeaderboardEntry = {
   /** 1 is the fastest. */
   rank: number;
   username: string;
+  /** The ranked time, which includes the penalty for each hint. */
   timeMs: number;
+  /** How many hints the player took. */
+  hints: number;
   isMe: boolean;
   /** The player's snoovatar image URL (https), or null when they have none or it is not known. */
   avatarUrl: string | null;
@@ -85,6 +97,10 @@ export type Leaderboard = {
 // order, giving the milliseconds from the start of the attempt to when each tern was found, or
 // null when that is not known (attempts recorded before split times existed). They are for
 // display only and never affect ranking: the ranked time is the server's own `timeMs`.
+//
+// Hints: each hint a player takes adds HINT_PENALTY_MS to their clock at once, so every time
+// here (`timeMs`, the split times, the elapsed time `serverNow - startedAt` plus the penalties)
+// already includes the penalties, and `hints` says how many there were.
 
 /** Where the current player stands on this post's puzzle. Only the first attempt is tracked. */
 export type Attempt =
@@ -99,6 +115,10 @@ export type Attempt =
       startedAt: number;
       /** Server clock when this response was built, so the client can resume its timer. */
       serverNow: number;
+      /** How many hints the player has taken; each adds HINT_PENALTY_MS to the elapsed time. */
+      hints: number;
+      /** The hint showing, or null if none was taken or its tern has been found. */
+      hint: Hint | null;
     }
   | {
       status: 'completed';
@@ -108,6 +128,8 @@ export type Attempt =
       /** Split time of each tern in `found`, or null if unknown. The last equals `timeMs`. */
       foundAtMs: (number | null)[];
       timeMs: number;
+      /** How many hints the player took; their penalties are part of `timeMs`. */
+      hints: number;
       /** Rank now, which can worsen as faster players finish. */
       rank: number;
       /**
@@ -150,6 +172,11 @@ export type InitResponse = {
    * them to every device. Null when logged out or before they have chosen.
    */
   muted: boolean | null;
+  /**
+   * Whether the player has hidden the timer while playing (see POST /api/timer). The time is
+   * measured and ranked all the same. Null when logged out or before they have chosen.
+   */
+  timerHidden: boolean | null;
   /** True for the few players who get the in-app admin tools (see POST /api/admin/...). */
   admin: boolean;
 };
@@ -191,6 +218,32 @@ export type StartResponse = {
   foundAtMs: (number | null)[];
   startedAt: number;
   serverNow: number;
+  /** As in Attempt (in progress). Always 0 and null for a logged-out visitor. */
+  hints: number;
+  hint: Hint | null;
+};
+
+/**
+ * POST /api/hint
+ * Takes a hint on the player's ranked attempt: marks one more item (see `nextHint` in hints.ts)
+ * and adds HINT_PENALTY_MS to their time. `found` is every tern the client has found, including
+ * any the server has not confirmed yet, so the hint is never for one of those; terns that are
+ * not on the board are ignored. `have` is how many hints the client knows it has taken: when the
+ * server has recorded a different number (a repeated request whose answer was lost), nothing is
+ * taken and the answer is the recorded state. Nothing is taken either when there is no further
+ * hint to give. A logged-out visitor's hints are worked out in the browser.
+ * Failures: 401 `unauthorized`, 409 `not_started`, 409 `already_completed`.
+ */
+export type HintRequest = {
+  found: TernIds[];
+  have: number;
+};
+
+export type HintResponse = {
+  /** How many hints the player has taken on this attempt, after this request. */
+  hints: number;
+  /** The hint now showing, or null. */
+  hint: Hint | null;
 };
 
 /**
@@ -214,6 +267,8 @@ export type GuessResult = 'found' | 'already_found' | 'not_a_tern';
 
 export type Completion = {
   timeMs: number;
+  /** How many hints the player took; their penalties are part of `timeMs`. */
+  hints: number;
   rank: number;
   totalPlayers: number;
   /** See Attempt (completed): the percentage of other finishers beaten, or null. */
@@ -265,6 +320,8 @@ export type CollectionResult = {
   date: string;
   /** The player's ranked time. */
   timeMs: number;
+  /** How many hints the player took. */
+  hints: number;
   /** The six terns, in the order the player found them. */
   found: TernIds[];
   /** Split time of each tern in `found`, or null if unknown. The last equals `timeMs`. */
@@ -346,6 +403,19 @@ export type SoundRequest = {
 };
 
 export type SoundResponse = {
+  status: 'ok';
+};
+
+/**
+ * POST /api/timer
+ * Remembers whether the player has the timer hidden while playing. Logged out: HTTP 401
+ * `unauthorized` (the choice then stays on the device only).
+ */
+export type TimerRequest = {
+  hidden: boolean;
+};
+
+export type TimerResponse = {
   status: 'ok';
 };
 

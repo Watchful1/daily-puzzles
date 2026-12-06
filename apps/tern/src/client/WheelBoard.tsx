@@ -4,6 +4,7 @@ import {
   cardFromId,
   ternKey,
 } from '../../../../common/shared/cards.ts';
+import { hintedCards } from '../../../../common/shared/hints.ts';
 import { useApp } from '../../../../common/client/hooks/useApp.ts';
 import { useLook } from '../../../../common/client/hooks/useLook.ts';
 import { usePalette } from '../../../../common/client/hooks/usePalette.ts';
@@ -24,6 +25,12 @@ type WheelBoardProps = {
   timer: Timer;
   layout: WheelLayout;
   onTap: (card: CardId) => void;
+  /** Tokens that are not out yet: their places on the ring are left empty, and no timer shows. */
+  hidden?: readonly CardId[] | undefined;
+  /** Tokens drawn dimmed. */
+  dimmed?: readonly CardId[] | undefined;
+  /** Items to draw blinking, because the walkthrough's coach is pointing at them. */
+  pulsing?: readonly CardId[] | undefined;
 };
 
 /**
@@ -37,6 +44,9 @@ export const WheelBoard = ({
   timer,
   layout,
   onTap,
+  hidden,
+  dimmed,
+  pulsing,
 }: WheelBoardProps) => {
   const app = useApp();
   const { look } = useLook();
@@ -62,6 +72,7 @@ export const WheelBoard = ({
   const repeatKey =
     state.noticeTern === null ? null : ternKey(state.noticeTern);
   const wrong = state.shaking === null ? null : triple(state.shaking);
+  const hintedIds = hintedCards(state.hint, state.found);
   const pending = locate(state.selected);
   const [pendingFirst] = pending;
   // Three chosen nodes close into a triangle; two are a single line.
@@ -140,12 +151,15 @@ export const WheelBoard = ({
         )}
       </svg>
       <div className="wheel-centre pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-        <div
-          className="font-bold"
-          style={{ fontSize: timerFont, lineHeight: 1.1 }}
-        >
-          <TimerDisplay timer={timer} />
-        </div>
+        {/* The walkthrough, which deals the board in parts, is not timed. */}
+        {hidden === undefined && (
+          <div
+            className="font-bold"
+            style={{ fontSize: timerFont, lineHeight: 1.1 }}
+          >
+            <TimerDisplay timer={timer} />
+          </div>
+        )}
         <span
           className="font-semibold text-muted tabular-nums"
           style={{ fontSize: progressFont }}
@@ -160,23 +174,27 @@ export const WheelBoard = ({
       </div>
       {state.board.map((id, i) => {
         const centre = positions[i];
-        if (centre === undefined) return null;
+        if (centre === undefined || hidden?.includes(id)) return null;
         const card = cardFromId(id);
         const selected = state.selected.includes(id);
+        const hinted = hintedIds.includes(id);
         return (
           <button
             key={id}
             type="button"
-            className="node-btn absolute"
+            className={`node-btn absolute ${hidden === undefined ? '' : 'dealt-in'}`}
             style={{
               left: centre.x - nodeRadius,
               top: centre.y - nodeRadius,
               width: 2 * nodeRadius,
               height: 2 * nodeRadius,
             }}
-            aria-label={look.describe(card, palette)}
+            aria-label={`${look.describe(card, palette)}${hinted ? ', hinted' : ''}`}
             aria-pressed={selected}
             data-selected={selected}
+            data-hint={hinted}
+            data-dim={dimmed?.includes(id) ?? false}
+            data-pulse={pulsing?.includes(id) ?? false}
             data-flash={state.flash?.includes(id) ?? false}
             data-shake={state.shaking?.includes(id) ?? false}
             onClick={() => onTap(id)}

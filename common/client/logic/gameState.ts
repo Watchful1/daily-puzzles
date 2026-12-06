@@ -1,5 +1,5 @@
 // The selection / guess state machine for one board. Pure: effects are returned, not run.
-import type { CardId, TernIds } from '../../shared/api.ts';
+import type { CardId, Hint, TernIds } from '../../shared/api.ts';
 import {
   TERNS_PER_BOARD,
   isTern,
@@ -37,6 +37,8 @@ export type GameState = {
   /** Bumps whenever flash, notice or shaking is set so effects can restart their timeouts. */
   seq: number;
   finished: boolean;
+  /** The hint last taken, or null. It marks its items until its tern is found (see hints.ts). */
+  hint: Hint | null;
 };
 
 export type GameAction =
@@ -45,6 +47,8 @@ export type GameAction =
   | { type: 'shakeDone' }
   | { type: 'flashDone' }
   | { type: 'noticeDone' }
+  /** Shows the hint the player has just taken, or the one the server has recorded. */
+  | { type: 'hint'; hint: Hint | null }
   /** Applies the server's found list; `pending` are local terns the server has not seen yet. */
   | { type: 'sync'; server: FoundList; pending: readonly TernIds[] };
 
@@ -58,7 +62,8 @@ const isFinished = (found: readonly TernIds[]): boolean =>
 export const initialGameState = (
   board: readonly CardId[],
   found: readonly TernIds[] = [],
-  foundAtMs: readonly (number | null)[] = []
+  foundAtMs: readonly (number | null)[] = [],
+  hint: Hint | null = null
 ): GameState => ({
   board,
   found: [...found],
@@ -71,6 +76,7 @@ export const initialGameState = (
   noticeTern: null,
   seq: 0,
   finished: isFinished(found),
+  hint,
 });
 
 const unchanged = (state: GameState): StepResult => ({ state, effect: null });
@@ -222,6 +228,9 @@ export const step = (state: GameState, action: GameAction): StepResult => {
       return state.notice === null
         ? unchanged(state)
         : unchanged({ ...state, notice: null, noticeTern: null });
+    case 'hint':
+      // The hint is the newer news: the explanation of the last wrong guess gives way to it.
+      return unchanged({ ...state, hint: action.hint, wrong: null });
     case 'sync':
       return sync(state, action.server, action.pending);
   }

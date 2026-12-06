@@ -9,6 +9,7 @@ import type {
   ErrorResponse,
   GuessResponse,
   HiddenResponse,
+  HintResponse,
   GuessResult,
   InitResponse,
   JoinResponse,
@@ -17,11 +18,18 @@ import type {
   SoundResponse,
   StartResponse,
   TernIds,
+  TimerResponse,
 } from '../../shared/api.ts';
 import { ERROR_CODES } from '../../shared/api.ts';
 import { BOARD_SIZE, TERNS_PER_BOARD } from '../../shared/cards.ts';
 import { HISTOGRAM_MAX_BUCKETS } from '../../shared/constants.ts';
-import { isCardId, isRecord, isTernList } from '../../shared/guards.ts';
+import {
+  isCardId,
+  isRecord,
+  isTernIds,
+  isTernList,
+} from '../../shared/guards.ts';
+import { HINTS_PER_TERN } from '../../shared/hints.ts';
 
 export type Guard<T> = (value: unknown) => value is T;
 
@@ -102,6 +110,22 @@ const hasFoundAndSplits = (value: Record<string, unknown>): boolean =>
   isFoundList(value['found']) &&
   isSplitList(value['foundAtMs'], value['found'].length);
 
+/** A hint: a tern with its first one or two items marked. */
+const isHint = (value: unknown): boolean =>
+  isRecord(value) &&
+  isTernIds(value['tern']) &&
+  isCount(value['shown']) &&
+  value['shown'] >= 1 &&
+  value['shown'] <= HINTS_PER_TERN;
+
+/** True when `hints` and `hint` of a response are a count and a hint or null. */
+const hasHints = (value: Record<string, unknown>): boolean =>
+  isCount(value['hints']) && (value['hint'] === null || isHint(value['hint']));
+
+export const isHintResponse: Guard<HintResponse> = (
+  value
+): value is HintResponse => isRecord(value) && hasHints(value);
+
 export const isStats = (value: unknown): boolean =>
   isRecord(value) &&
   isNumber(value['currentStreak']) &&
@@ -121,6 +145,7 @@ const isEntry = (value: unknown): boolean =>
   typeof value['username'] === 'string' &&
   isAvatarUrl(value['avatarUrl']) &&
   isNumber(value['timeMs']) &&
+  isCount(value['hints']) &&
   typeof value['isMe'] === 'boolean' &&
   typeof value['hidden'] === 'boolean';
 
@@ -134,13 +159,15 @@ const isAttempt = (value: unknown): boolean => {
         isBoard(value['board']) &&
         hasFoundAndSplits(value) &&
         isNumber(value['startedAt']) &&
-        isNumber(value['serverNow'])
+        isNumber(value['serverNow']) &&
+        hasHints(value)
       );
     case 'completed':
       return (
         isBoard(value['board']) &&
         hasFoundAndSplits(value) &&
         isNumber(value['timeMs']) &&
+        isCount(value['hints']) &&
         isNumber(value['rank']) &&
         isPercentile(value['percentile']) &&
         typeof value['newBest'] === 'boolean' &&
@@ -169,6 +196,8 @@ export const isInitResponse: Guard<InitResponse> = (
   Array.isArray(value['challengedBy']) &&
   value['challengedBy'].every(isIncomingChallenge) &&
   (value['muted'] === null || typeof value['muted'] === 'boolean') &&
+  (value['timerHidden'] === null ||
+    typeof value['timerHidden'] === 'boolean') &&
   typeof value['admin'] === 'boolean';
 
 export const isStartResponse: Guard<StartResponse> = (
@@ -178,7 +207,8 @@ export const isStartResponse: Guard<StartResponse> = (
   isBoard(value['board']) &&
   hasFoundAndSplits(value) &&
   isNumber(value['startedAt']) &&
-  isNumber(value['serverNow']);
+  isNumber(value['serverNow']) &&
+  hasHints(value);
 
 const isGuessResult = (value: unknown): value is GuessResult =>
   value === 'found' || value === 'already_found' || value === 'not_a_tern';
@@ -195,6 +225,7 @@ export const isGuessResponse: Guard<GuessResponse> = (
   (value['completed'] === null ||
     (isRecord(value['completed']) &&
       isNumber(value['completed']['timeMs']) &&
+      isCount(value['completed']['hints']) &&
       isNumber(value['completed']['rank']) &&
       isNumber(value['completed']['totalPlayers']) &&
       isPercentile(value['completed']['percentile']) &&
@@ -223,6 +254,10 @@ export const isSoundResponse: Guard<SoundResponse> = (
   value
 ): value is SoundResponse => isRecord(value) && value['status'] === 'ok';
 
+export const isTimerResponse: Guard<TimerResponse> = (
+  value
+): value is TimerResponse => isRecord(value) && value['status'] === 'ok';
+
 export const isHiddenResponse: Guard<HiddenResponse> = (
   value
 ): value is HiddenResponse =>
@@ -245,6 +280,7 @@ const isCollectionResult = (value: unknown): boolean =>
   isRecord(value) &&
   typeof value['date'] === 'string' &&
   isNumber(value['timeMs']) &&
+  isCount(value['hints']) &&
   hasFoundAndSplits(value);
 
 export const isCollectionResultsResponse: Guard<CollectionResultsResponse> = (

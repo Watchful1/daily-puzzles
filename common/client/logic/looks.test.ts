@@ -21,24 +21,12 @@ import { initialGameState, step } from './gameState.ts';
 import { splitsLayout } from './layout.ts';
 import { paletteById } from './palette.ts';
 import { gameStatus } from './status.ts';
-import {
-  checkLine,
-  sceneSummary,
-  stepCaption,
-  storyFor,
-} from './tutorialStory.ts';
+import { mixedText } from './relations.ts';
 import { PATCHWORK, TERN } from '../../shared/apps.ts';
-
-const STORY = storyFor(TERN).scenes;
 
 const classic = paletteById('k4');
 const cards = lookById('cards');
 const wheel = lookById('wheel');
-
-const examples = STORY.flatMap((scene) =>
-  scene.kind === 'example' ? [scene] : []
-);
-const [sceneA, sceneB, sceneC] = examples;
 
 const card = (shape: Trit, colour: Trit, count: Trit, fill: Trit): Card => ({
   shape,
@@ -173,38 +161,12 @@ void test('describeItems joins the names of several items', () => {
   );
 });
 
-void test('the tutorial captions use the property labels and value names of the look', () => {
-  assert.ok(sceneA && sceneB && sceneC);
-  for (const look of [cards, wheel]) {
-    assert.deepEqual(checkLine(sceneA.cards, 'shape', look, classic), {
-      text: 'Shape: all different ✓',
-      passes: true,
-    });
-    assert.equal(
-      checkLine(sceneA.cards, 'colour', look, classic).text,
-      'Colour: all the same ✓'
-    );
-    assert.equal(
-      checkLine(sceneA.cards, 'number', look, classic).text,
-      'Number: all different ✓'
-    );
-    assert.equal(
-      checkLine(sceneA.cards, 'fill', look, classic).text,
-      'Fill: all the same ✓'
-    );
-    assert.deepEqual(checkLine(sceneB.cards, 'fill', look, classic), {
-      text: 'Fill: two solid, one outlined ✗',
-      passes: false,
-    });
-  }
-});
-
 void test('a mixed property reads the same way in every look', () => {
   const mixed = [card(0, 0, 0, 0), card(0, 0, 0, 0), card(0, 0, 2, 0)] as const;
   for (const look of LOOKS) {
     assert.equal(
-      checkLine(mixed, 'number', look, classic).text,
-      `${look.labels.number}: two with 1, one with 3 ✗`
+      mixedText(mixed, 'number', look, classic),
+      'two with 1, one with 3'
     );
   }
   const shapes = [
@@ -213,28 +175,13 @@ void test('a mixed property reads the same way in every look', () => {
     card(1, 0, 0, 0),
   ] as const;
   assert.equal(
-    checkLine(shapes, 'shape', cards, classic).text,
-    'Shape: two bars, one bolt ✗'
+    mixedText(shapes, 'shape', cards, classic),
+    'two bars, one bolt'
   );
   assert.equal(
-    checkLine(shapes, 'shape', wheel, classic).text,
-    'Shape: two bars, one bolt ✗'
+    mixedText(shapes, 'shape', wheel, classic),
+    'two bars, one bolt'
   );
-});
-
-void test('every step and summary has text in every look', () => {
-  for (const look of LOOKS) {
-    for (const scene of STORY) {
-      for (const step of scene.steps) {
-        assert.ok(stepCaption(TERN, scene, step, look, classic).length > 0);
-      }
-      assert.ok(sceneSummary(TERN, scene, look, classic).length > 0);
-    }
-  }
-  assert.ok(sceneA);
-  const summary = sceneSummary(TERN, sceneA, wheel, classic);
-  assert.ok(summary.includes('Shape: all different'));
-  assert.ok(summary.includes('red'));
 });
 
 void test('the status hint, the definition and the how-to name the items of the look', () => {

@@ -65,6 +65,7 @@ export const useLeaderboard = (
             rank: result.rank,
             username,
             timeMs: result.timeMs,
+            hints: result.hints,
             isMe: true,
             avatarUrl: null,
             hidden: false,

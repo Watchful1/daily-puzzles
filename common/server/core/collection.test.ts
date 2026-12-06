@@ -122,12 +122,14 @@ void test('results are given for the dates asked, for finished puzzles only', as
         {
           date: puzzleFor(4).date,
           timeMs: 20_000,
+          hints: 0,
           found: ternsOf(puzzleFor(4)),
           foundAtMs: [1000, 2000, 3000, 4000, 5000, 20_000],
         },
         {
           date: puzzleFor(2).date,
           timeMs: 30_000,
+          hints: 0,
           found: ternsOf(puzzleFor(2)),
           foundAtMs: [1000, 2000, 3000, 4000, 5000, 30_000],
         },

@@ -7,6 +7,7 @@ import {
   cardFromId,
   ternKey,
 } from '../../../../common/shared/cards.ts';
+import { hintedCards } from '../../../../common/shared/hints.ts';
 import { useApp } from '../../../../common/client/hooks/useApp.ts';
 import { usePalette } from '../../../../common/client/hooks/usePalette.ts';
 import type {
@@ -51,11 +52,13 @@ export const PatchItem = ({
   card,
   className,
   decorative = false,
+  only,
 }: ItemProps) => {
   const { palette } = usePalette();
   return (
     <QuiltBlock
       card={card}
+      {...(only === undefined ? {} : { only })}
       {...(className === undefined ? {} : { className })}
       label={decorative ? undefined : describeItem(QUILT_LOOK, card, palette)}
     />
@@ -280,6 +283,9 @@ export const Quilt = ({
 export const PatchworkPlayArea = ({
   state,
   onTap,
+  hidden,
+  dimmed,
+  pulsing,
   width,
   height,
 }: PlayAreaProps) => {
@@ -301,6 +307,7 @@ export const PatchworkPlayArea = ({
       rotate: `${TILTS[index % TILTS.length] ?? 0}deg`,
     };
   };
+  const hintedIds = hintedCards(state.hint, state.found);
   // The row found last, while its patches are on their way to the quilt.
   const newest = state.found.at(-1);
   const sewing =
@@ -349,18 +356,23 @@ export const PatchworkPlayArea = ({
           }}
         >
           {state.board.map((id, index) => {
+            if (hidden?.includes(id)) return null;
             const selected = state.selected.includes(id);
+            const hinted = hintedIds.includes(id);
             return (
               <button
                 key={id}
                 type="button"
-                className="patch-btn"
+                className={`patch-btn ${hidden === undefined ? '' : 'dealt-in'}`}
                 style={
                   selected ? { ...place(index), rotate: '0deg' } : place(index)
                 }
-                aria-label={describeItem(QUILT_LOOK, cardFromId(id), palette)}
+                aria-label={`${describeItem(QUILT_LOOK, cardFromId(id), palette)}${hinted ? ', hinted' : ''}`}
                 aria-pressed={selected}
                 data-selected={selected}
+                data-hint={hinted}
+                data-dim={dimmed?.includes(id) ?? false}
+                data-pulse={pulsing?.includes(id) ?? false}
                 data-flash={state.flash?.includes(id) ?? false}
                 data-shake={state.shaking?.includes(id) ?? false}
                 data-repeat={state.noticeTern?.includes(id) ?? false}

@@ -25,6 +25,7 @@ const completedInit = {
     found,
     foundAtMs: [1, 2, 3, 4, 5, 6],
     timeMs: 6000,
+    hints: 0,
     rank: 2,
     percentile: 80,
     newBest: true,
@@ -42,6 +43,7 @@ const completedInit = {
   challengesLeft: 2,
   challengedBy: [{ username: 'quickfox', timeMs: 38_400, avatarUrl: null }],
   muted: null,
+  timerHidden: null,
   admin: false,
 };
 
@@ -136,6 +138,7 @@ void test('init challenges are validated one by one', () => {
     ...completedInit,
     challengedBy: list,
     muted: null,
+    timerHidden: null,
     admin: false,
   });
   assert.equal(isInitResponse(incoming([])), true);
@@ -155,6 +158,7 @@ void test('init challenges are validated one by one', () => {
 void test('a guess completion needs percentile and newBest', () => {
   const completion = {
     timeMs: 5000,
+    hints: 0,
     rank: 1,
     totalPlayers: 1,
     percentile: null,
@@ -217,6 +221,7 @@ void test('a leaderboard needs its standing', () => {
         rank: 1,
         username: 'a',
         timeMs: 5000,
+        hints: 0,
         isMe: true,
         avatarUrl: null,
         hidden: false,
@@ -226,6 +231,7 @@ void test('a leaderboard needs its standing', () => {
       rank: 1,
       username: 'a',
       timeMs: 5000,
+      hints: 0,
       isMe: true,
       avatarUrl: null,
       hidden: false,
@@ -308,6 +314,7 @@ void test('collection results each need a date, a time and the matches with thei
   const result = {
     date: '2026-11-20',
     timeMs: 6000,
+    hints: 0,
     found,
     foundAtMs: [1, 2, 3, 4, 5, null],
   };
@@ -335,6 +342,7 @@ void test('avatarUrl is a string or null on every place that carries it, and req
     challenges: [{ username: 'bob', result: 'won', theirTimeMs: 1, avatarUrl }],
     challengedBy: [{ username: 'quickfox', timeMs: 38_400, avatarUrl }],
     muted: null,
+    timerHidden: null,
     admin: false,
   });
   assert.equal(isInitResponse(withAvatar(url)), true);
@@ -348,6 +356,7 @@ void test('avatarUrl is a string or null on every place that carries it, and req
         rank: 1,
         username: 'a',
         timeMs: 5000,
+        hints: 0,
         isMe: true,
         avatarUrl,
         hidden: false,

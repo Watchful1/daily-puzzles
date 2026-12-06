@@ -438,6 +438,7 @@ export const ResultsScreen = ({
           input={{
             puzzleNumber: puzzle.number,
             timeMs: result.timeMs,
+            hints: result.hints,
             rank: result.rank ?? 1,
             totalPlayers: result.totalPlayers ?? 1,
             percentile: result.percentile,
@@ -461,6 +462,7 @@ export const ResultsScreen = ({
           username={username}
           puzzleNumber={puzzle.number}
           timeMs={result.timeMs}
+          hints={result.hints}
           challenges={challenges}
           challengesLeft={challengesLeft}
           onClose={() => setDialog(null)}

@@ -1,5 +1,6 @@
-import type { TernIds } from '../../shared/api.ts';
+import type { Hint, TernIds } from '../../shared/api.ts';
 import { TERNS_PER_BOARD, normalizeTern } from '../../shared/cards.ts';
+import { HINTS_PER_TERN } from '../../shared/hints.ts';
 import { MAX_RAW_MESSAGE_LENGTH } from './constants.ts';
 import { isRecord, isTernIds, isTernList } from '../../shared/guards.ts';
 
@@ -40,6 +41,25 @@ export const parseSplitList = (
       ? value
       : null;
   });
+};
+
+/** Parses a stored hint, or returns null if it is missing or damaged. */
+export const parseHint = (text: string | undefined): Hint | null => {
+  if (text === undefined) return null;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (!isRecord(parsed)) return null;
+    const { tern, shown } = parsed;
+    return isTernIds(tern) &&
+      typeof shown === 'number' &&
+      Number.isInteger(shown) &&
+      shown >= 1 &&
+      shown <= HINTS_PER_TERN
+      ? { tern: normalizeTern(tern), shown }
+      : null;
+  } catch {
+    return null;
+  }
 };
 
 /** Parses a stored number, or returns the fallback. */
@@ -84,6 +104,27 @@ export const parseGuessBody = (body: unknown): GuessBody | null => {
     readings.push(reading);
   }
   return { terns: parsed, atMs: readings };
+};
+
+export type HintBody = { found: TernIds[]; have: number };
+
+/**
+ * Reads `{ found: [[a, b, c], ...], have: number }`: at most six terns of three distinct card
+ * ids each, and a whole number of hints of zero or more.
+ */
+export const parseHintBody = (body: unknown): HintBody | null => {
+  if (!isRecord(body)) return null;
+  const { found, have } = body;
+  if (
+    !isTernList(found) ||
+    found.length > TERNS_PER_BOARD ||
+    typeof have !== 'number' ||
+    !Number.isInteger(have) ||
+    have < 0
+  ) {
+    return null;
+  }
+  return { found: found.map(normalizeTern), have };
 };
 
 /** The longest `preview` or `username` a request may carry before it is refused as malformed. */

@@ -6,6 +6,7 @@ export type StoreOp =
   | { kind: 'hSet'; key: string; fields: Record<string, string> }
   | { kind: 'zAdd'; key: string; member: string; score: number }
   | { kind: 'zRem'; key: string; member: string }
+  | { kind: 'hDel'; key: string; field: string }
   /** Deletes a whole key of any type. */
   | { kind: 'del'; key: string };
 

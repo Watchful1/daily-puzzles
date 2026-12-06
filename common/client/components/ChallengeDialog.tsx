@@ -25,6 +25,8 @@ type ChallengeDialogProps = {
   puzzleNumber: number;
   /** The player's own time, which the comment quotes. */
   timeMs: number;
+  /** How many hints that time includes. */
+  hints: number;
   /** The challenges already sent on this puzzle. */
   challenges: readonly ChallengeInfo[];
   challengesLeft: number;
@@ -48,6 +50,7 @@ export const ChallengeDialog = ({
   username,
   puzzleNumber,
   timeMs,
+  hints,
   challenges,
   challengesLeft,
   onClose,
@@ -81,6 +84,7 @@ export const ChallengeDialog = ({
           friend: name,
           puzzleNumber,
           timeMs,
+          hints,
           message: messageForRequest(message),
         }));
   const posting = flow.phase === 'posting';

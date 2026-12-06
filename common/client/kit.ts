@@ -11,7 +11,7 @@ import type {
 import type { AppInfo } from '../shared/apps.ts';
 import type { Card } from '../shared/cards.ts';
 import type { GameState } from './logic/gameState.ts';
-import type { Look } from './logic/looks.ts';
+import type { Look, Property } from './logic/looks.ts';
 import type { Timer } from './logic/timer.ts';
 
 export type ItemProps = {
@@ -19,12 +19,26 @@ export type ItemProps = {
   className?: string;
   /** Hide from assistive tech, for items that sit inside a labelled button or list. */
   decorative?: boolean;
+  /**
+   * Draw this one property of the item by itself, as a sample of the value with nothing said
+   * about the others. A look that cannot draws the whole item.
+   */
+  only?: Property;
 };
 
 export type PlayAreaProps = {
   state: GameState;
   timer: Timer;
   onTap: (card: CardId) => void;
+  /**
+   * Items of the board that are not out yet: their places are left empty. Given only by the
+   * walkthrough, which deals its board a few items at a time.
+   */
+  hidden?: readonly CardId[] | undefined;
+  /** Items to draw dimmed, because the walkthrough's coach has ruled them out. */
+  dimmed?: readonly CardId[] | undefined;
+  /** Items to draw blinking, because the walkthrough's coach is pointing at them. */
+  pulsing?: readonly CardId[] | undefined;
   /** The space to fill, in px. Nothing may overflow it. */
   width: number;
   height: number;

@@ -17,6 +17,9 @@ const AREA = 'flex min-h-0 min-w-0 flex-1 items-center justify-center';
 export const CardsPlayArea = ({
   state,
   onTap,
+  hidden,
+  dimmed,
+  pulsing,
   width,
   height,
 }: PlayAreaProps) => {
@@ -34,6 +37,9 @@ export const CardsPlayArea = ({
         cardWidth={layout.cardWidth}
         cardHeight={layout.cardHeight}
         onTap={onTap}
+        hidden={hidden}
+        dimmed={dimmed}
+        pulsing={pulsing}
       />
       <FoundGrid
         found={state.found}
@@ -50,6 +56,9 @@ export const WheelPlayArea = ({
   state,
   timer,
   onTap,
+  hidden,
+  dimmed,
+  pulsing,
   width,
   height,
 }: PlayAreaProps) => {
@@ -59,7 +68,15 @@ export const WheelPlayArea = ({
       className={`${AREA} ${layout.found !== null ? 'flex-row' : 'flex-col'}`}
       style={{ gap: STACK_GAP }}
     >
-      <WheelBoard state={state} timer={timer} layout={layout} onTap={onTap} />
+      <WheelBoard
+        state={state}
+        timer={timer}
+        layout={layout}
+        onTap={onTap}
+        hidden={hidden}
+        dimmed={dimmed}
+        pulsing={pulsing}
+      />
       {layout.found !== null && (
         <FoundGrid
           found={state.found}

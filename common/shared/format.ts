@@ -1,5 +1,6 @@
 import type { AppInfo } from './apps.ts';
 import { TERNS_PER_BOARD } from './cards.ts';
+import { hintsText } from './hints.ts';
 import {
   MAX_MESSAGE_LENGTH,
   MAX_TIME_MS,
@@ -20,6 +21,13 @@ export const formatTime = (ms: number): string => {
   const tenths = totalTenths % 10;
   return `${minutes}:${String(seconds).padStart(2, '0')}.${tenths}`;
 };
+
+/**
+ * A time with the hints it includes: "1:23.4" with none, "1:23.4 (1 hint)" with some. The time
+ * already holds the hints' penalties.
+ */
+export const formatTimeWithHints = (ms: number, hints = 0): string =>
+  hints > 0 ? `${formatTime(ms)} (${hintsText(hints)})` : formatTime(ms);
 
 const WEEKDAYS = [
   'Sunday',
@@ -116,6 +124,8 @@ export const cleanMessage = (raw: string | null): string | null => {
 export type ShareTextInput = {
   puzzleNumber: number;
   timeMs: number;
+  /** How many hints the player took. None when left out. */
+  hints?: number;
   rank: number;
   totalPlayers: number;
   /** The percentage of other finishers beaten, or null (see Standing.percentile). */
@@ -135,7 +145,8 @@ export type ShareTextInput = {
  *     🟩🟩🟨🟨🟧🟥
  *     <the player's message>
  *
- * The first line starts with the app's name (here Tern's). The rank line needs at least two
+ * The first line starts with the app's name (here Tern's), and a player who took hints has them
+ * after the time: `Tern #12 · 1:23.4 (1 hint)`. The rank line needs at least two
  * players, and its "faster than" part a percentile. The squares line needs all six splits. The
  * message line needs a message left after cleaning.
  */
@@ -144,7 +155,7 @@ export const shareCommentText = (
   input: ShareTextInput
 ): string => {
   const lines = [
-    `${app.name} #${input.puzzleNumber} · ${formatTime(input.timeMs)}`,
+    `${app.name} #${input.puzzleNumber} · ${formatTimeWithHints(input.timeMs, input.hints)}`,
   ];
   if (input.totalPlayers >= 2) {
     const faster =
@@ -177,6 +188,8 @@ export type ChallengeTextInput = {
   puzzleNumber: number;
   /** The challenger's time. */
   timeMs: number;
+  /** How many hints the challenger took. None when left out. */
+  hints?: number;
   /** The challenger's optional message, raw: it is cleaned here with `cleanMessage`. */
   message: string | null;
 };
@@ -184,14 +197,14 @@ export type ChallengeTextInput = {
 /**
  * The exact text of a challenge comment, posted as the challenger:
  * `u/friend, I found all six terns in 1:23.4 on Tern #12. Can you beat it?` (with the app's
- * words for Tern's), then the cleaned message as its own paragraph if there is one.
+ * words for Tern's; `1:23.4 (1 hint)` for a challenger who took hints), then the cleaned message as its own paragraph if there is one.
  */
 export const challengeCommentText = (
   app: AppInfo,
   input: ChallengeTextInput
 ): string => {
   const lines = [
-    `u/${input.friend}, I found all six ${app.matches} in ${formatTime(input.timeMs)} on ${app.name} #${input.puzzleNumber}. Can you beat it?`,
+    `u/${input.friend}, I found all six ${app.matches} in ${formatTimeWithHints(input.timeMs, input.hints)} on ${app.name} #${input.puzzleNumber}. Can you beat it?`,
   ];
   const message = cleanMessage(input.message);
   if (message !== null) lines.push(message);
@@ -212,16 +225,21 @@ export const challengeOutcome = (
   return 'tied';
 };
 
-/** The app's reply to a challenge comment once the challenged player has finished. */
+/**
+ * The app's reply to a challenge comment once the challenged player has finished. A time that
+ * includes hints says so: "1:23.4 (1 hint)".
+ */
 export const challengeReplyText = (input: {
   friend: string;
   challenger: string;
   challengerMs: number;
   friendMs: number;
+  challengerHints?: number;
+  friendHints?: number;
 }): string => {
   const { friend, challenger } = input;
-  const theirs = formatTime(input.friendMs);
-  const mine = formatTime(input.challengerMs);
+  const theirs = formatTimeWithHints(input.friendMs, input.friendHints);
+  const mine = formatTimeWithHints(input.challengerMs, input.challengerHints);
   const outcome = challengeOutcome(input.challengerMs, input.friendMs);
   if (outcome === 'lost') {
     return `u/${friend} finished in ${theirs} and beat u/${challenger}'s ${mine}.`;

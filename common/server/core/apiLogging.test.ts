@@ -37,7 +37,7 @@ void test('a game leaves a line for the start, each guess and the finish', async
   assert.deepEqual(logs, [
     `[start] path=/start ${who} startedAt=${clock.now - 30_000}`,
     `[guess] path=/guess ${who} results=found,found,found,found,found,found found=6`,
-    `[finish] path=/guess ${who} timeMs=30000 rank=1 players=1 streak=1`,
+    `[finish] path=/guess ${who} timeMs=30000 hints=0 rank=1 players=1 streak=1`,
   ]);
 });
 

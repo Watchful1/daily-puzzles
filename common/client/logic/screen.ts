@@ -1,5 +1,6 @@
 // Which screen the game shows, decided from the server's view of the attempt.
-import type { CardId, InitResponse, TernIds } from '../../shared/api.ts';
+import type { CardId, Hint, InitResponse, TernIds } from '../../shared/api.ts';
+import { hintPenaltyMs } from '../../shared/hints.ts';
 import type { LoggedOutResult } from './loggedOutResult.ts';
 import type { ResultData } from './result.ts';
 import { resultFromInit, resultFromLocalTime } from './result.ts';
@@ -10,7 +11,11 @@ export type Session = {
   board: CardId[];
   found: TernIds[];
   foundAtMs: (number | null)[];
+  /** The attempt's clock, with the penalties of the hints taken so far on it. */
   timer: Timer;
+  /** How many hints have been taken, and the one showing. */
+  hints: number;
+  hint: Hint | null;
 };
 
 export type Screen =
@@ -41,7 +46,7 @@ export const initialScreen = (
       board: kept.board,
       found: kept.terns,
       foundAtMs: kept.foundAtMs,
-      result: resultFromLocalTime(kept.timeMs),
+      result: resultFromLocalTime(kept.timeMs, kept.hints),
     };
   }
   if (attempt.status === 'in_progress') {
@@ -54,8 +59,11 @@ export const initialScreen = (
         timer: timerFromServer(
           attempt.startedAt,
           attempt.serverNow,
-          receivedAt
+          receivedAt,
+          hintPenaltyMs(attempt.hints)
         ),
+        hints: attempt.hints,
+        hint: attempt.hint,
       },
     };
   }

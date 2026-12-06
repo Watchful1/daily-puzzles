@@ -10,6 +10,8 @@ export type LoggedOutResult = {
   /** The puzzle's date, which says which puzzle the result belongs to. */
   date: string;
   timeMs: number;
+  /** How many hints the time includes. */
+  hints: number;
   board: CardId[];
   terns: TernIds[];
   foundAtMs: (number | null)[];
@@ -28,7 +30,7 @@ export const parseLoggedOutResult = (
     return null;
   }
   if (!isRecord(value)) return null;
-  const { timeMs, board, terns, foundAtMs } = value;
+  const { timeMs, hints, board, terns, foundAtMs } = value;
   if (
     value.date !== date ||
     typeof timeMs !== 'number' ||
@@ -40,7 +42,14 @@ export const parseLoggedOutResult = (
   ) {
     return null;
   }
-  return { date, timeMs, board, terns, foundAtMs };
+  return {
+    date,
+    timeMs,
+    hints: typeof hints === 'number' && hints > 0 ? Math.floor(hints) : 0,
+    board,
+    terns,
+    foundAtMs,
+  };
 };
 
 /** The result kept for the puzzle of `date`; null if there is none or storage is unavailable. */

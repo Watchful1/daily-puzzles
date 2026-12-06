@@ -34,6 +34,7 @@ void test('a full game: init, start, batched guesses, leaderboard, share', async
     challengesLeft: 3,
     challengedBy: [],
     muted: null,
+    timerHidden: null,
     admin: false,
   });
 
@@ -66,6 +67,7 @@ void test('a full game: init, start, batched guesses, leaderboard, share', async
     foundAtMs: [5000, 9000, 20_000, 30_000, 35_000, 42_000],
     completed: {
       timeMs: 42_000,
+      hints: 0,
       rank: 1,
       totalPlayers: 1,
       percentile: null,
@@ -81,6 +83,7 @@ void test('a full game: init, start, batched guesses, leaderboard, share', async
         rank: 1,
         username: 'alice',
         timeMs: 42_000,
+        hints: 0,
         isMe: true,
         avatarUrl: null,
         hidden: false,
@@ -90,6 +93,7 @@ void test('a full game: init, start, batched guesses, leaderboard, share', async
       rank: 1,
       username: 'alice',
       timeMs: 42_000,
+      hints: 0,
       isMe: true,
       avatarUrl: null,
       hidden: false,
@@ -183,6 +187,7 @@ void test('a logged-out guess is 401, and logged-out init has no player', async 
     challengesLeft: 0,
     challengedBy: [],
     muted: null,
+    timerHidden: null,
     admin: false,
   });
 });
@@ -267,6 +272,7 @@ void test('the collection lists the puzzles, with the result of one the player h
       {
         date: DATE,
         timeMs: 42_000,
+        hints: 0,
         found: terns,
         foundAtMs: [5000, 9000, 20_000, 30_000, 35_000, 42_000],
       },
@@ -327,6 +333,32 @@ void test('an admin removes a named player’s data', async () => {
   const gone = await send('GET', '/init', { user: 'bob' });
   assert.ok(isRecord(gone.json));
   assert.deepEqual(gone.json['attempt'], { status: 'not_started' });
+});
+
+void test('the hidden-timer choice is kept for the player and needs a login', async () => {
+  const { send } = await setupApi();
+  const before = await send('GET', '/init', { user: 'alice' });
+  assert.ok(isRecord(before.json) && before.json['timerHidden'] === null);
+  assert.equal(
+    (await send('POST', '/timer', { body: { hidden: true } })).status,
+    401
+  );
+  assert.equal(
+    (await send('POST', '/timer', { user: 'alice', body: {} })).status,
+    400
+  );
+  const saved = await send('POST', '/timer', {
+    user: 'alice',
+    body: { hidden: true },
+  });
+  assert.deepEqual(saved.json, { status: 'ok' });
+  const after = await send('GET', '/init', { user: 'alice' });
+  assert.ok(isRecord(after.json) && after.json['timerHidden'] === true);
+  await send('POST', '/timer', { user: 'alice', body: { hidden: false } });
+  const again = await send('GET', '/init', { user: 'alice' });
+  assert.ok(isRecord(again.json) && again.json['timerHidden'] === false);
+  const other = await send('GET', '/init', { user: 'bob' });
+  assert.ok(isRecord(other.json) && other.json['timerHidden'] === null);
 });
 
 void test('the sound choice is kept for the player and needs a login', async () => {
