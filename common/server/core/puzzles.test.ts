@@ -378,6 +378,6 @@ void test('the post title and fallback text use the app\x27s name and word', () 
   );
   assert.equal(
     postFallbackText(PATCHWORK, 12),
-    "Patchwork #12: find all six rows in today's twelve patches. Open this post in the Reddit app or on new Reddit to play."
+    "Patchwork #12: find all six strips in today's twelve patches. Open this post in the Reddit app or on new Reddit to play."
   );
 });

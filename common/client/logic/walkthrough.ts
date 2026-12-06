@@ -750,7 +750,7 @@ export const stageBeats = (stage: number, words: CoachWords): Beat[] => {
         shared === undefined
           ? `The two selected ${nouns} make a ${app.match} with one of the ${count} blinking ones.`
           : `${valueQuestion(shared).seen} The third has to match, which leaves only the ${count} remaining ${alike} blinking.`,
-        `Use the same logic as the last ${app.match} to pick one.`,
+        `Pick one the same way as the last ${app.match}.`,
         2,
         { pulse: choices }
       ),
@@ -766,7 +766,7 @@ export const stageBeats = (stage: number, words: CoachWords): Beat[] => {
     const third = describe(cardFromId(c));
     return [
       quick(
-        `Only **one ${noun} is selected** this time. It is already in a ${app.match} with the two blinking ${nouns}.`,
+        `Only **one ${noun} is selected** this time. It's already in a ${app.match} with the two blinking ones.`,
         `Could it make another ${app.match} with either of them?`,
         1,
         yesNo(
@@ -926,7 +926,7 @@ export const stageBeats = (stage: number, words: CoachWords): Beat[] => {
     tryTrio,
     tell(
       `**No, they are ${parts}.**`,
-      `You'd check ${rest} the same way. To save time: neither has a ${app.match} left, so the last one has one ${noun} of each ${lower(other)}.`,
+      `You'd check ${rest} the same way. To save time: neither has a ${app.match} left, so the last one has a ${noun} of each ${lower(other)}.`,
       0
     ),
     tryFew(`Now go through the **${lower(held)}s**.`),

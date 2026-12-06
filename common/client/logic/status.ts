@@ -19,7 +19,7 @@ export type StatusMessage = {
   announce: boolean;
   /**
    * For a guess, right or wrong: how its three items compare, one property at a time. `head` is
-   * the words that go in front of them ("Not a row", "Row found!").
+   * the words that go in front of them ("Not a strip", "Strip found!").
    */
   lines?: readonly PropertyLine[];
   head?: string;
@@ -74,7 +74,7 @@ export const whyNot = (
 /**
  * `confirmLost` is true once repeated attempts to confirm a finished ranked game have failed;
  * `nouns` is what the items are called in the active look. With `words`, a wrong guess is
- * explained, and the explanation stays until the next tap.
+ * explained and a match found is shown property by property, and both stay until the next tap.
  */
 export const gameStatus = (
   app: AppInfo,
@@ -137,13 +137,13 @@ export const gameStatus = (
       announce: true,
     };
   }
-  if (state.flash !== null) {
+  if (state.lastFound !== null) {
     return {
       text: `${upperFirst(app.match)} found!`,
       tone: 'good',
       announce: true,
       head: `${upperFirst(app.match)} found!`,
-      lines: guessLines(app, state.flash, words),
+      lines: guessLines(app, state.lastFound, words),
     };
   }
   const hinted = hintedCards(state.hint, state.found).length;

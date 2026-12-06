@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { adminRemovePlayer, adminReset, errorMessage } from '../api.ts';
 
 type AdminPanelProps = {
-  /** Finds the rows still missing, one after another; null when no game is being played. */
+  /** Finds the matches still missing, one after another; null when no game is being played. */
   onSolve: (() => void) | null;
   /** Loads everything again from the server, after a tool changed what it holds. */
   onRestart: () => void;

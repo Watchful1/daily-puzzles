@@ -1,4 +1,4 @@
-// How Patchwork draws the game: quilt patches on a table, sewn row by row into a quilt.
+// How Patchwork draws the game: quilt patches on a table, sewn strip by strip into a quilt.
 import type { GameKit } from '../../../../common/client/kit.ts';
 import { QUILT_LOOK } from '../../../../common/client/logic/looks.ts';
 import {

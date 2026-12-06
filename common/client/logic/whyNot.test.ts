@@ -65,7 +65,7 @@ void test('a real match has no reason, and Tern words its own', () => {
 void test('the reason shows while the guess shakes and stays until the next tap', () => {
   const wrong = [RED_CLAM_DIAMOND, RED_GINGHAM_SQUARE, TEAL_HOUND_OCTAGON];
   const shaken = run(initialGameState(BOARD), taps(wrong));
-  const text = 'Not a row: two red, one teal';
+  const text = 'Not a strip: two red, one teal';
   const status = (state: GameState) =>
     gameStatus(PATCHWORK, state, 'idle', true, false, 'patches', quilt);
   assert.equal(status(shaken).text, text);
@@ -79,12 +79,12 @@ void test('the reason shows while the guess shakes and stays until the next tap'
 
   const next = run(settled, taps([RED_CLAM_SQUARE]));
   assert.equal(next.wrong, null);
-  assert.equal(status(next).text, 'Tap three patches that make a row');
+  assert.equal(status(next).text, 'Tap three patches that make a strip');
 });
 
 void test('without the look, a wrong guess is named but not explained', () => {
   const shaken = run(initialGameState(BOARD), taps([0, 28, 59]));
-  assert.equal(gameStatus(PATCHWORK, shaken, 'idle', true).text, 'Not a row');
+  assert.equal(gameStatus(PATCHWORK, shaken, 'idle', true).text, 'Not a strip');
 });
 
 void test('finding a match clears the last wrong guess', () => {

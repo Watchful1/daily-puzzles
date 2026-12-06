@@ -34,15 +34,15 @@ type PlaySessionProps = {
   /** How many hints the attempt has already taken, and the one showing. */
   hints: number;
   hint: Hint | null;
-  /** Each increase has the rows still missing found one after another (an admin tool). */
+  /** Each increase has the matches still missing found one after another (an admin tool). */
   solveRequests?: number;
   onHowTo: () => void;
   onLogin: () => void;
 };
 
-/** The pace of the admin's solver: between two taps, and between two rows. */
+/** The pace of the admin's solver: between two taps, and between two matches. */
 const SOLVE_TAP_MS = 140;
-const SOLVE_ROW_MS = 950;
+const SOLVE_TERN_MS = 950;
 
 /**
  * The player's first attempt: ranked when logged in, local-only otherwise. When the look has
@@ -102,12 +102,12 @@ export const PlaySession = ({
       (tern) => !have.some((other) => ternKey(other) === ternKey(tern))
     );
     const timeouts = selected.map((card) => setTimeout(() => tap(card), 0));
-    missing.forEach((tern, row) => {
+    missing.forEach((tern, index) => {
       tern.forEach((card, i) => {
         timeouts.push(
           setTimeout(
             () => tap(card),
-            100 + row * SOLVE_ROW_MS + i * SOLVE_TAP_MS
+            100 + index * SOLVE_TERN_MS + i * SOLVE_TAP_MS
           )
         );
       });

@@ -8,7 +8,7 @@ import {
   quiltingPattern,
 } from './quilting.ts';
 
-const ROWS: TernIds[] = [
+const STRIPS: TernIds[] = [
   [0, 31, 62],
   [5, 32, 59],
   [2, 3, 7],
@@ -17,10 +17,10 @@ const ROWS: TernIds[] = [
   [9, 10, 11],
 ];
 
-void test('the pattern does not depend on the order the rows were found in', () => {
-  const pattern = quiltingPattern(ROWS);
+void test('the pattern does not depend on the order the strips were found in', () => {
+  const pattern = quiltingPattern(STRIPS);
   assert.ok(QUILTING_PATTERNS.includes(pattern));
-  assert.equal(quiltingPattern(ROWS.toReversed()), pattern);
+  assert.equal(quiltingPattern(STRIPS.toReversed()), pattern);
 });
 
 void test('different quilts get different patterns', () => {

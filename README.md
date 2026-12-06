@@ -2,7 +2,7 @@
 
 A daily pattern-matching puzzle that runs inside Reddit, built as a [Devvit Web](https://developers.reddit.com/docs) app and posted in r/DailyPatchwork.
 
-Every day everyone gets the same table of twelve quilt patches. Three patches make a row when they are all the same or all different in shape, in colour and in fabric. Six rows are hidden on the table, and each one you find is sewn into a quilt. Find all six as fast as you can: your time goes on that day's leaderboard.
+Every day everyone gets the same table of twelve quilt patches. Three patches make a strip when they are all the same or all different in shape, in colour and in fabric. Six strips are hidden on the table, and each one you find is sewn into a quilt. Find all six as fast as you can: your time goes on that day's leaderboard.
 
 The game also has streaks, an animated tutorial, sharing a result as a comment and challenging a friend. Logged-out visitors can play too, unranked.
 

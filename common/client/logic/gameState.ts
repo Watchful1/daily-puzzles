@@ -31,6 +31,8 @@ export type GameState = {
   wrong: CardId[] | null;
   /** The cards of the tern found most recently, for the success animation. */
   flash: CardId[] | null;
+  /** The tern found most recently, kept until the next tap so what made it a match stays up. */
+  lastFound: TernIds | null;
   notice: Notice | null;
   /** The tern that was guessed again, while its "already found" notice shows. */
   noticeTern: TernIds | null;
@@ -72,6 +74,7 @@ export const initialGameState = (
   shaking: null,
   wrong: null,
   flash: null,
+  lastFound: null,
   notice: null,
   noticeTern: null,
   seq: 0,
@@ -113,6 +116,7 @@ const completeSelection = (
         foundAtMs: [...state.foundAtMs, atMs],
         selected: [],
         flash: tern,
+        lastFound: tern,
         finished: isFinished(found),
         seq: state.seq + 1,
       },
@@ -148,6 +152,7 @@ const tap = (current: GameState, card: CardId, atMs: number): StepResult => {
     ...current,
     flash: withoutFlash(current.flash, card),
     wrong: null,
+    lastFound: null,
     // A notice is about the guess before; the next tap starts a new one.
     notice: null,
     noticeTern: null,
@@ -229,8 +234,13 @@ export const step = (state: GameState, action: GameAction): StepResult => {
         ? unchanged(state)
         : unchanged({ ...state, notice: null, noticeTern: null });
     case 'hint':
-      // The hint is the newer news: the explanation of the last wrong guess gives way to it.
-      return unchanged({ ...state, hint: action.hint, wrong: null });
+      // The hint is the newer news: what the last guess showed gives way to it.
+      return unchanged({
+        ...state,
+        hint: action.hint,
+        wrong: null,
+        lastFound: null,
+      });
     case 'sync':
       return sync(state, action.server, action.pending);
   }

@@ -257,6 +257,6 @@ void test('the share and challenge comments use the app\x27s name and word', () 
       timeMs: 83_456,
       message: null,
     }),
-    'u/pat, I found all six rows in 1:23.4 on Patchwork #12. Can you beat it?'
+    'u/pat, I found all six strips in 1:23.4 on Patchwork #12. Can you beat it?'
   );
 });

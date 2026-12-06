@@ -179,7 +179,7 @@ void test('only events are announced, not the resting hint', () => {
     true
   );
   assert.equal(
-    gameStatus(TERN, { ...state, flash: t0 }, 'idle', true).announce,
+    gameStatus(TERN, { ...state, lastFound: t0 }, 'idle', true).announce,
     true
   );
   const finished = initialGameState(FIXTURE_BOARD, FIXTURE_TERNS);

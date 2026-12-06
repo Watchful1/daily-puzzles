@@ -76,7 +76,7 @@
   animation: tern-shake 0.5s ease-in-out;
 }
 
-/* A row guessed again: its patches nod in a yellow ring, and the row pulses where it is sewn in. */
+/* A strip guessed again: its patches nod in a yellow ring, and the strip pulses where it is sewn in. */
 .patch-btn[data-repeat='true'] {
   box-shadow:
     0 0 0 4px #ffbf1f,
@@ -84,14 +84,14 @@
   animation: tern-nod 0.6s ease-in-out;
 }
 
-.quilt-row[data-repeat='true'] {
+.quilt-strip[data-repeat='true'] {
   position: relative;
   z-index: 1;
   outline: 3px solid #ffbf1f;
-  animation: quilt-row-pulse 0.8s ease-in-out;
+  animation: quilt-strip-pulse 0.8s ease-in-out;
 }
 
-@keyframes quilt-row-pulse {
+@keyframes quilt-strip-pulse {
   0%,
   50%,
   100% {
@@ -132,7 +132,7 @@
   pointer-events: none;
 }
 
-.quilt-row {
+.quilt-strip {
   display: flex;
 }
 
@@ -148,8 +148,8 @@
 }
 
 /*
- * A row sewn in on the play area: copies of its three patches leave the table, straighten and
- * shrink onto the quilt, and the row itself appears as they land. Each copy starts from the
+ * A strip sewn in on the play area: copies of its three patches leave the table, straighten and
+ * shrink onto the quilt, and the strip itself appears as they land. Each copy starts from the
  * place, size and angle set inline.
  */
 .patch-flyer {
@@ -181,7 +181,7 @@
   }
 }
 
-.quilt[data-live='true'] .quilt-row.slot-in {
+.quilt[data-live='true'] .quilt-strip.slot-in {
   animation: tern-slot-in 0.2s ease-out 0.28s backwards;
 }
 
@@ -339,7 +339,7 @@
   border: 1px dashed rgba(70, 50, 30, 0.35);
 }
 
-/* The record on the results screen: the finished quilt on the mat, a time tag beside each row. */
+/* The record on the results screen: the finished quilt on the mat, a time tag beside each strip. */
 .record-mat {
   display: flex;
   height: 100%;
@@ -366,7 +366,7 @@
   align-items: center;
 }
 
-/* A cloth tag with a stitched edge and a notch of thread towards its row. */
+/* A cloth tag with a stitched edge and a notch of thread towards its strip. */
 .record-tag {
   width: 100%;
   padding: 3px 0;
@@ -467,7 +467,7 @@
   outline-offset: 1px;
 }
 
-/* A finished quilt whose rows are still loading. */
+/* A finished quilt whose strips are still loading. */
 .history-quilt[data-loading='true'] {
   opacity: 0.6;
 }
@@ -552,7 +552,7 @@
   .quilt-flick {
     display: none;
   }
-  .quilt[data-live='true'] .quilt-row.slot-in,
+  .quilt[data-live='true'] .quilt-strip.slot-in,
   .quilting-thread[data-sewn='true'],
   .quilt-under-flick,
   .quilting-run {
@@ -562,7 +562,7 @@
     animation: none;
   }
   .patch-btn[data-repeat='true'],
-  .quilt-row[data-repeat='true'] {
+  .quilt-strip[data-repeat='true'] {
     animation: none;
   }
   .patch-btn[data-selected='true'],

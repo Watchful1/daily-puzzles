@@ -274,5 +274,5 @@ void test('the countdown, the new-puzzle line and the squares label use the app\
     PATCHWORK,
     [5000, 20_000, 40_000, 100_000, 105_000, 108_000]
   );
-  assert.match(row?.label ?? '', /^How fast each row was found/);
+  assert.match(row?.label ?? '', /^How fast each strip was found/);
 });

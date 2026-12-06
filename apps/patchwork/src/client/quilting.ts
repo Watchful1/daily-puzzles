@@ -1,5 +1,5 @@
 // The quilting: the lines of stitches run over the whole finished quilt. Each day's quilt gets
-// one of a few patterns, the same for everyone, chosen from the rows it is made of.
+// one of a few patterns, the same for everyone, chosen from the strips it is made of.
 import type { TernIds } from '../../../../common/shared/api.ts';
 
 export const QUILTING_PATTERNS = [
@@ -13,11 +13,13 @@ export const QUILTING_PATTERNS = [
 export type QuiltingPattern = (typeof QUILTING_PATTERNS)[number];
 
 /**
- * The pattern for a finished quilt. It depends only on which rows the quilt holds, not on the
+ * The pattern for a finished quilt. It depends only on which strips the quilt holds, not on the
  * order they were found in, so it is the same for every player of a puzzle.
  */
-export const quiltingPattern = (rows: readonly TernIds[]): QuiltingPattern => {
-  const sum = rows.flat().reduce((total, id) => total + id, 0);
+export const quiltingPattern = (
+  strips: readonly TernIds[]
+): QuiltingPattern => {
+  const sum = strips.flat().reduce((total, id) => total + id, 0);
   return QUILTING_PATTERNS[sum % QUILTING_PATTERNS.length] ?? 'zigzag';
 };
 

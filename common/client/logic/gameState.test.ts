@@ -272,3 +272,15 @@ void test('notice and flash clear on their done actions', () => {
   const s1 = run(initialGameState(FIXTURE_BOARD, [first]), taps(first)).state;
   assert.equal(run(s1, [{ type: 'noticeDone' }]).state.notice, null);
 });
+
+void test('the tern found last is kept past its flash, until the next tap or a hint', () => {
+  const found = run(initialGameState(FIXTURE_BOARD), taps(first)).state;
+  const settled = run(found, [{ type: 'flashDone' }]).state;
+  assert.deepEqual(settled.lastFound, first);
+  const [a] = first;
+  assert.equal(run(settled, taps([a])).state.lastFound, null);
+  assert.equal(
+    run(settled, [{ type: 'hint', hint: null }]).state.lastFound,
+    null
+  );
+});

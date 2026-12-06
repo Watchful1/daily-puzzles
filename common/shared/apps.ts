@@ -34,10 +34,10 @@ export const TERN: AppInfo = {
 export const PATCHWORK: AppInfo = {
   id: 'patchwork',
   name: 'Patchwork',
-  match: 'row',
-  matches: 'rows',
+  match: 'strip',
+  matches: 'strips',
   items: 'patches',
-  // Every patch is one solid layer: shape, colour and fabric decide a row.
+  // Every patch is one solid layer: shape, colour and fabric decide a strip.
   fixed: { count: 0 },
   flairText: (played) => `🧵 ${played} ${played === 1 ? 'quilt' : 'quilts'}`,
 };

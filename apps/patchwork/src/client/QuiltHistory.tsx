@@ -1,5 +1,5 @@
 // The player's quilts on the results screen: the finished quilt with its neighbours stacked
-// behind it (the Rows tab), and every puzzle's quilt on the cutting mat (the Quilts tab).
+// behind it (the Strips tab), and every puzzle's quilt on the cutting mat (the Quilts tab).
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { AppInfo } from '../../../../common/shared/apps.ts';
@@ -59,8 +59,8 @@ type HistoryQuiltProps = {
 };
 
 /**
- * One puzzle's quilt, small: the rows the player sewed, or the bare backing for a puzzle they
- * have not finished (and, faintly, for a finished one whose rows are still loading). A button
+ * One puzzle's quilt, small: the strips the player sewed, or the bare backing for a puzzle they
+ * have not finished (and, faintly, for a finished one whose strips are still loading). A button
  * over it opens the puzzle's post, unless it is the puzzle on screen or has no post.
  */
 const HistoryQuilt = ({
@@ -222,7 +222,7 @@ const Stack = ({
 
 /**
  * The results record: the finished quilt laid out on the cutting mat, with a cloth tag beside
- * each row giving the time it was found at. The quilts of the puzzles before it are stacked
+ * each strip giving the time it was found at. The quilts of the puzzles before it are stacked
  * behind its left edge and those after it behind its right edge, a blank one for a puzzle not
  * finished; each opens its puzzle.
  */
@@ -337,7 +337,7 @@ const collectionFit = (
  * the top left and each later one after it, a blank quilt with its number for a puzzle not
  * finished. Each quilt opens its puzzle; the one on screen is marked. The quilts keep one size
  * (smaller only where two lines would not fit), and when there are more lines than fit, the
- * newest are shown and two buttons move through the rest. A quilt's rows are loaded when it
+ * newest are shown and two buttons move through the rest. A quilt's strips are loaded when it
  * comes into view.
  */
 export const PatchworkCollection = ({

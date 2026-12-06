@@ -74,7 +74,7 @@ void test('the table and the quilt sit inside their box without overlapping', ()
   }
 });
 
-void test('patches lie four to a line and rows fill the quilt a line at a time', () => {
+void test('patches lie four to a line and strips fill the quilt a line at a time', () => {
   assert.deepEqual(patchPlace(0, 50), { x: 8, y: 8 });
   assert.deepEqual(patchPlace(5, 50), { x: 66, y: 66 });
   assert.deepEqual(patchPlace(11, 50), { x: 182, y: 124 });

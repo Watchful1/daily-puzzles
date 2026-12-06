@@ -14,7 +14,7 @@ const LIGHT = 40;
 const RISE = 0.38;
 
 type QuiltWaveProps = {
-  rows: readonly TernIds[];
+  strips: readonly TernIds[];
   /** Blocks per line of the quilt, the side of one block and the width of the binding, in px. */
   cols: 3 | 6;
   block: number;
@@ -30,19 +30,19 @@ type QuiltWaveProps = {
  * with a band of light on its crest. It lies over the real quilt and shows only while the wave runs.
  */
 export const QuiltWave = ({
-  rows,
+  strips,
   cols,
   block,
   binding,
   start,
 }: QuiltWaveProps) => {
   const id = useId().replace(/[^A-Za-z0-9_-]/g, '');
-  const lines = rows.length / (cols / 3);
+  const lines = strips.length / (cols / 3);
   const inner = { width: cols * block, height: lines * block };
   const width = inner.width + 2 * binding;
   const height = inner.height + 2 * binding;
   const stitches = quiltingThreads(
-    quiltingPattern(rows),
+    quiltingPattern(strips),
     inner.width,
     inner.height,
     block
@@ -75,9 +75,9 @@ export const QuiltWave = ({
             stroke="rgba(248, 240, 224, 0.75)"
             strokeDasharray="3 3"
           />
-          {rows.map((row, i) => {
+          {strips.map((strip, i) => {
             const place = rowPlace(i, cols, block);
-            return row.map((card, j) => (
+            return strip.map((card, j) => (
               <g
                 key={`${i}:${card}`}
                 transform={`translate(${binding + place.x + j * block} ${binding + place.y})`}

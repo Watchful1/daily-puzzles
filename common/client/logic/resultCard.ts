@@ -55,8 +55,13 @@ export const squaresRow = (
   };
 };
 
-/** What the squares' colours mean, for under them: "🟩 under 10s · 🟨 20s · 🟧 40s · 🟥 over". */
-export const SQUARES_KEY = `🟩 under ${GREEN_TERN_MS / 1000}s · 🟨 ${YELLOW_TERN_MS / 1000}s · 🟧 ${ORANGE_TERN_MS / 1000}s · 🟥 over`;
+/** What the squares' colours mean, for under them: "🟩 under 10s · 🟨 10–20s · 🟧 20–40s · 🟥 over 40s". */
+const [GREEN_S, YELLOW_S, ORANGE_S] = [
+  GREEN_TERN_MS / 1000,
+  YELLOW_TERN_MS / 1000,
+  ORANGE_TERN_MS / 1000,
+];
+export const SQUARES_KEY = `🟩 under ${GREEN_S}s · 🟨 ${GREEN_S}–${YELLOW_S}s · 🟧 ${YELLOW_S}–${ORANGE_S}s · 🟥 over ${ORANGE_S}s`;
 
 /** "Streak 3 · 12 played", or null when there are no stats (logged out). */
 export const statsLine = (stats: PlayerStats | null): string | null =>

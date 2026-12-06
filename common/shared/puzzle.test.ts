@@ -112,7 +112,7 @@ void test('each app has its own boards, and each has exactly six terns', () => {
   assert.deepEqual(quilt, generateBoard(PATCHWORK, '2026-11-20'));
 });
 
-void test('every Patchwork board is twelve solid patches with six rows', () => {
+void test('every Patchwork board is twelve solid patches with six strips', () => {
   const start = Date.UTC(2026, 10, 1);
   const keys = new Set<string>();
   for (let day = 0; day < 366; day++) {

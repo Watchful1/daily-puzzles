@@ -195,7 +195,7 @@ void test('the last stage marks nothing until the player asks', () => {
   const state = atStage(5);
   const last = stageBeats(5, WORDS).length - 1;
   const coach = coachFor(5, state, WORDS, at(last));
-  assert.match(coach.text, /That's the last row\.$/);
+  assert.match(coach.text, /That's the last strip\.$/);
   assert.equal(coach.next, null);
   assert.equal(coach.lines.length, 0);
   const one = hintMore(5, state);
@@ -492,7 +492,7 @@ void test('the last step points at nothing, and names the third for a pair the p
   assert.deepEqual([...(shape?.pulse ?? [])].sort(), [27, 3].sort());
   assert.equal(
     shape?.detail,
-    "Could the row be all diamonds? They're blinking."
+    "Could the strip be all diamonds? They're blinking."
   );
   // The other colours are passed over: the last match has one item of each.
   assert.match(rest?.detail ?? '', /^You'd check red and teal the same way\./);
@@ -513,7 +513,7 @@ void test('the last step points at nothing, and names the third for a pair the p
   assert.equal(thirdOf(28, 61), 4);
   assert.equal(
     final?.lead,
-    "Yes, a teal clamshell square. That's the last row."
+    "Yes, a teal clamshell square. That's the last strip."
   );
   assert.ok(
     [4, 28, 61].every((id) => cardFromId(id).shape === cardFromId(4).shape)
@@ -529,7 +529,7 @@ void test('the last step points at nothing, and names the third for a pair the p
   const known = tapAll(state, [3, 31]);
   assert.match(
     coachFor(5, known, WORDS, at(end)).text,
-    /already in a row you found/
+    /already in a strip you found/
   );
 });
 
@@ -586,7 +586,7 @@ void test('the coach asks, explains a wrong answer, and rules out on the right o
   assert.equal(wrong.tone, 'bad');
   assert.equal(
     wrong.text,
-    "Not quite. That would make two squares and one diamond, which a row can't have."
+    "Not quite. That would make two squares and one diamond, which a strip can't have."
   );
   assert.equal(wrong.detail, 'Try again.');
   assert.equal(wrong.options?.length, 3);

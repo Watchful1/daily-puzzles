@@ -493,7 +493,7 @@ void test('splits layout: a wide, short area uses two columns and a narrow one s
   assert.equal(splitsLayout(0, 0, 6).miniWidth, 0);
 });
 
-void test('split text: times, dashes and the spoken reading of a row', () => {
+void test('split text: times, dashes and the spoken reading of a strip', () => {
   assert.equal(formatSplit(12_345), '0:12.3');
   assert.equal(formatSplit(null), '—');
   assert.equal(longestSplit([1000, null]), 6);
@@ -528,15 +528,15 @@ void test('gameStatus and describeSplitRow use the app\x27s words', () => {
   const state = initialGameState(FIXTURE_BOARD);
   assert.equal(
     gameStatus(PATCHWORK, { ...state, shaking: [1, 2, 3] }, 'idle', true).text,
-    'Not a row'
+    'Not a strip'
   );
   assert.equal(
     gameStatus(PATCHWORK, state, 'idle', true, false, 'cards').text,
-    'Tap three cards that make a row'
+    'Tap three cards that make a strip'
   );
   assert.equal(
     gameStatus(PATCHWORK, state, 'failed', true).text,
-    'Something went wrong saving your rows'
+    'Something went wrong saving your strips'
   );
 });
 
@@ -555,7 +555,7 @@ void test('a guess is shown one property at a time, right or wrong', () => {
     );
   // A teal clamshell diamond, a teal gingham square and a gold gingham octagon.
   const wrong = status({ shaking: [3, 31, 35] });
-  assert.equal(wrong.head, 'Not a row');
+  assert.equal(wrong.head, 'Not a strip');
   assert.deepEqual(
     wrong.lines?.map((line) => [line.label, line.relation, line.text]),
     [
@@ -565,8 +565,8 @@ void test('a guess is shown one property at a time, right or wrong', () => {
     ]
   );
   // With a teal houndstooth octagon the three are a row.
-  const found = status({ flash: [3, 31, 59] });
-  assert.equal(found.head, 'Row found!');
+  const found = status({ lastFound: [3, 31, 59] });
+  assert.equal(found.head, 'Strip found!');
   assert.deepEqual(
     found.lines?.map((line) => line.relation),
     ['different', 'same', 'different']

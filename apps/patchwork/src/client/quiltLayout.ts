@@ -133,17 +133,17 @@ export const patchPlace = (index: number, patch: number): Place => ({
 });
 
 /**
- * Where the first block of row `row` is sewn in, from the corner of the quilt's blocks (inside
- * the binding). Rows fill the quilt a line at a time, one or two to a line.
+ * Where the first block of strip `strip` is sewn in, from the corner of the quilt's blocks (inside
+ * the binding). Strips fill the quilt a line at a time, one or two to a line.
  */
 export const rowPlace = (
-  row: number,
+  strip: number,
   quiltCols: 3 | 6,
   block: number
 ): Place => {
   const perLine = quiltCols / 3;
   return {
-    x: (row % perLine) * 3 * block,
-    y: Math.floor(row / perLine) * block,
+    x: (strip % perLine) * 3 * block,
+    y: Math.floor(strip / perLine) * block,
   };
 };

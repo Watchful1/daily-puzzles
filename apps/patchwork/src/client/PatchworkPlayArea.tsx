@@ -40,7 +40,7 @@ import { QuiltWave } from './QuiltWave.tsx';
 import { quiltingThreads, quiltingPattern } from './quilting.ts';
 
 /**
- * How long the play area takes to show a finished quilt: the last row is sewn in, the quilting
+ * How long the play area takes to show a finished quilt: the last strip is sewn in, the quilting
  * runs over the whole quilt while the finish sound waits, and the quilt is
  * flicked so that a wave runs through it.
  */
@@ -72,7 +72,7 @@ const TILTS: readonly number[] = [-4, 3, -2, 5, 2, -5, 4, -3, -1, 3, -4, 2];
 type Run = { delay: number; length: number };
 
 type QuiltingProps = {
-  rows: readonly TernIds[];
+  strips: readonly TernIds[];
   /** The size of the quilt's blocks together, and of one block, in px. */
   width: number;
   height: number;
@@ -91,7 +91,7 @@ type QuiltingProps = {
  * are only a hint.
  */
 const Quilting = ({
-  rows,
+  strips,
   width,
   height,
   block,
@@ -100,7 +100,12 @@ const Quilting = ({
   run,
 }: QuiltingProps) => {
   const maskId = `quilting-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
-  const threads = quiltingThreads(quiltingPattern(rows), width, height, block);
+  const threads = quiltingThreads(
+    quiltingPattern(strips),
+    width,
+    height,
+    block
+  );
   const path = threads.join('');
   const sewn = run;
   const thread = Math.max(0.6, block / 40);
@@ -169,18 +174,18 @@ const Quilting = ({
 
 type QuiltProps = {
   found: readonly TernIds[];
-  /** How many rows the quilt has room for; the six of a puzzle unless given. */
+  /** How many strips the quilt has room for; the six of a puzzle unless given. */
   slots?: number;
-  /** Blocks per line: 3 puts the six rows under each other, 6 puts them two to a line. */
+  /** Blocks per line: 3 puts the six strips under each other, 6 puts them two to a line. */
   cols: 3 | 6;
   block: number;
   binding: number;
-  /** A row to draw attention to, because it was guessed again. */
+  /** A strip to draw attention to, because it was guessed again. */
   repeated?: TernIds | null;
-  /** The time each row was found at; given, each row's name says its time. */
+  /** The time each strip was found at; given, each strip's name says its time. */
   foundAtMs?: readonly (number | null)[];
   /**
-   * True on the play area, where a new row waits for its patches to arrive from the table.
+   * True on the play area, where a new strip waits for its patches to arrive from the table.
    */
   live?: boolean;
   /** Given, the quilting of a full quilt is sewn over this time instead of being there at once. */
@@ -188,9 +193,9 @@ type QuiltProps = {
 };
 
 /**
- * The quilt: six rows of three blocks. A row found is sewn in with its three patches, each
- * drawn to its block's edges so that neighbours touch; the rest is bare backing. Each row is a
- * list item that says what it holds. Once every row is in, the quilt is quilted: stitches run
+ * The quilt: six strips of three blocks. A strip found is sewn in with its three patches, each
+ * drawn to its block's edges so that neighbours touch; the rest is bare backing. Each strip is a
+ * list item that says what it holds. Once every strip is in, the quilt is quilted: stitches run
  * over the whole of it. (The play area's flick of a finished quilt is `QuiltWave`, drawn over
  * this one.)
  */
@@ -207,19 +212,19 @@ export const Quilt = ({
 }: QuiltProps) => {
   const app = useApp();
   const { palette } = usePalette();
-  const rows = Array.from({ length: slots }, (_, i) => found[i]);
+  const strips = Array.from({ length: slots }, (_, i) => found[i]);
   const lines = (slots * 3) / cols;
   const full = found.length >= slots;
   const name = upperFirst(app.match);
   const repeatedKey = repeated === null ? null : ternKey(repeated);
-  const rowName = (row: TernIds, i: number): string =>
+  const stripName = (strip: TernIds, i: number): string =>
     foundAtMs === undefined
-      ? `${name} ${i + 1}: ${describeItems(QUILT_LOOK, row.map(cardFromId), palette)}`
+      ? `${name} ${i + 1}: ${describeItems(QUILT_LOOK, strip.map(cardFromId), palette)}`
       : describeSplitRow(
           app,
           i,
           foundAtMs[i] ?? null,
-          row,
+          strip,
           QUILT_LOOK,
           palette
         );
@@ -233,15 +238,17 @@ export const Quilt = ({
         gridTemplateColumns: `repeat(${cols / 3}, auto)`,
       }}
     >
-      {rows.map((row, i) => (
+      {strips.map((strip, i) => (
         <li
-          key={row ? ternKey(row) : `empty-${i}`}
-          className={`quilt-row ${row ? 'slot-in' : ''}`}
-          data-repeat={row !== undefined && ternKey(row) === repeatedKey}
-          aria-label={row ? rowName(row, i) : `${name} ${i + 1}: not found yet`}
+          key={strip ? ternKey(strip) : `empty-${i}`}
+          className={`quilt-strip ${strip ? 'slot-in' : ''}`}
+          data-repeat={strip !== undefined && ternKey(strip) === repeatedKey}
+          aria-label={
+            strip ? stripName(strip, i) : `${name} ${i + 1}: not found yet`
+          }
         >
-          {row
-            ? row.map((id) => (
+          {strip
+            ? strip.map((id) => (
                 <div
                   key={id}
                   className="quilt-block"
@@ -262,7 +269,7 @@ export const Quilt = ({
       {full && (
         <li aria-hidden="true" className="contents">
           <Quilting
-            rows={found}
+            strips={found}
             width={cols * block}
             height={lines * block}
             block={block}
@@ -277,8 +284,8 @@ export const Quilt = ({
 };
 
 /**
- * Twelve loose patches on a cutting mat, as real buttons, and the quilt that each row found is
- * sewn into. A patch stays on the mat after it is used, since it can be in more than one row.
+ * Twelve loose patches on a cutting mat, as real buttons, and the quilt that each strip found is
+ * sewn into. A patch stays on the mat after it is used, since it can be in more than one strip.
  */
 export const PatchworkPlayArea = ({
   state,
@@ -308,7 +315,7 @@ export const PatchworkPlayArea = ({
     };
   };
   const hintedIds = hintedCards(state.hint, state.found);
-  // The row found last, while its patches are on their way to the quilt.
+  // The strip found last, while its patches are on their way to the quilt.
   const newest = state.found.at(-1);
   const sewing =
     state.flash !== null &&
@@ -317,7 +324,7 @@ export const PatchworkPlayArea = ({
       ? newest
       : null;
   const slot = rowPlace(state.found.length - 1, layout.quiltCols, layout.block);
-  // A copy of each patch starts where the patch lies on the table and ends as a block of the row.
+  // A copy of each patch starts where the patch lies on the table and ends as a block of the strip.
   const flight = (id: number, block: number): CSSProperties => {
     const index = state.board.indexOf(id);
     const from = patchPlace(index, layout.patch);
@@ -409,7 +416,7 @@ export const PatchworkPlayArea = ({
             style={{ left: places.quilt.x, top: places.quilt.y, ...quilt }}
           >
             <QuiltWave
-              rows={state.found}
+              strips={state.found}
               cols={layout.quiltCols}
               block={layout.block}
               binding={QUILT_BINDING}
@@ -443,7 +450,7 @@ export const PatchworkFigure = ({ terns, size }: FigureProps) => {
   );
 };
 
-/** Four rows that show the game without giving away any day's board. */
+/** Four strips that show the game without giving away any day's board. */
 const HERO_ROWS: readonly TernIds[] = [
   [0, 31, 62],
   [5, 32, 59],
@@ -453,7 +460,7 @@ const HERO_ROWS: readonly TernIds[] = [
 const HERO_BINDING = 6;
 
 /**
- * A picture of the game for the ready screen: a small quilt of four rows, quilted as it appears.
+ * A picture of the game for the ready screen: a small quilt of four strips, quilted as it appears.
  */
 export const PatchworkHero = ({ height }: { height: number }) => {
   const block = Math.floor((height - 2 * HERO_BINDING) / 2);
