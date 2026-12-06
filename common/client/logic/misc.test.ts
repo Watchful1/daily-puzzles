@@ -4,7 +4,7 @@ import type { Leaderboard, LeaderboardEntry } from '../../shared/api.ts';
 import { cardFromId, cardToId, isTern } from '../../shared/cards.ts';
 import { describeCard } from './cardText.ts';
 import { lookById } from './looks.ts';
-import { paletteById } from './palette.ts';
+import { DEFAULT_PALETTE, paletteById } from './palette.ts';
 import { EXAMPLE_TERN, NON_EXAMPLE } from './examples.ts';
 import { FIXTURE_BOARD, FIXTURE_TERNS } from '../testSupport/fixtures.ts';
 import { initialGameState } from './gameState.ts';
@@ -537,5 +537,45 @@ void test('gameStatus and describeSplitRow use the app\x27s words', () => {
   assert.equal(
     gameStatus(PATCHWORK, state, 'failed', true).text,
     'Something went wrong saving your rows'
+  );
+});
+
+void test('a guess is shown one property at a time, right or wrong', () => {
+  const state = initialGameState(FIXTURE_BOARD);
+  const words = { look: lookById('quilt'), palette: DEFAULT_PALETTE };
+  const status = (changes: object) =>
+    gameStatus(
+      PATCHWORK,
+      { ...state, ...changes },
+      'idle',
+      true,
+      false,
+      'patches',
+      words
+    );
+  // A teal clamshell diamond, a teal gingham square and a gold gingham octagon.
+  const wrong = status({ shaking: [3, 31, 35] });
+  assert.equal(wrong.head, 'Not a row');
+  assert.deepEqual(
+    wrong.lines?.map((line) => [line.label, line.relation, line.text]),
+    [
+      ['Shape', 'different', 'one of each'],
+      ['Colour', null, 'two teal, one gold'],
+      ['Fabric', null, 'two gingham, one clamshell'],
+    ]
+  );
+  // With a teal houndstooth octagon the three are a row.
+  const found = status({ flash: [3, 31, 59] });
+  assert.equal(found.head, 'Row found!');
+  assert.deepEqual(
+    found.lines?.map((line) => line.relation),
+    ['different', 'same', 'different']
+  );
+  // The resting line and a guess with no look to name it in have no lines.
+  assert.equal(status({}).lines, undefined);
+  assert.deepEqual(
+    gameStatus(PATCHWORK, { ...state, shaking: [3, 31, 35] }, 'idle', true)
+      .lines,
+    []
   );
 });

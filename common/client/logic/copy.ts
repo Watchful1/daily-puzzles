@@ -11,9 +11,9 @@ export const playersLine = (total: number, isCurrent: boolean): string => {
   return `${total.toLocaleString('en-US')} ${total === 1 ? 'player has' : 'players have'} finished`;
 };
 
-/** One line that says what a match of three is, for the ready screen. `nouns` is what the active look calls its items ("cards" or "tokens"). */
+/** One line that says what a match of three is, for the ready screen, with `**` marks round the words to make bold. `nouns` is what the active look calls its items ("cards" or "tokens"). */
 export const ternDefinition = (app: AppInfo, nouns: string): string =>
-  `Twelve ${nouns} hide six ${app.matches}. A ${app.match} is three ${nouns} that are all the same or all different in every property.`;
+  `Twelve ${nouns} hide six ${app.matches}. A ${app.match} is three ${nouns} that are **all the same or all different** in every property.`;
 
 /** The Tern app's definition for the default look, which draws cards. */
 export const TERN_DEFINITION: string = ternDefinition(TERN, 'cards');

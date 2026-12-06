@@ -9,13 +9,38 @@ import type { QueueStatus } from './guessQueue.ts';
 import type { Look } from './looks.ts';
 import { propertyWord, shownProperties } from './looks.ts';
 import type { Palette } from './palette.ts';
-import { mixedText, relationOf } from './relations.ts';
+import type { PropertyLine } from './relations.ts';
+import { checkLines, mixedText, relationOf } from './relations.ts';
 
 export type StatusMessage = {
   text: string;
   tone: 'info' | 'good' | 'bad';
   /** True for events a screen reader should announce; false for the resting hint. */
   announce: boolean;
+  /**
+   * For a guess, right or wrong: how its three items compare, one property at a time. `head` is
+   * the words that go in front of them ("Not a row", "Row found!").
+   */
+  lines?: readonly PropertyLine[];
+  head?: string;
+};
+
+/** How the three items of a guess compare on each property; empty without the look's words. */
+const guessLines = (
+  app: AppInfo,
+  cards: readonly CardId[],
+  words: StatusWords | undefined
+): PropertyLine[] => {
+  const [a, b, c] = cards.map(cardFromId);
+  if (
+    words === undefined ||
+    a === undefined ||
+    b === undefined ||
+    c === undefined
+  ) {
+    return [];
+  }
+  return checkLines(app, [a, b, c], words.look, words.palette);
 };
 
 /** The look and palette whose words say why a guess is wrong. */
@@ -98,6 +123,8 @@ export const gameStatus = (
       text: why === '' ? `Not a ${app.match}` : `Not a ${app.match}: ${why}`,
       tone: 'bad',
       announce: true,
+      head: `Not a ${app.match}`,
+      lines: guessLines(app, wrong, words),
     };
   }
   if (state.notice === 'already_found') {
@@ -115,6 +142,8 @@ export const gameStatus = (
       text: `${upperFirst(app.match)} found!`,
       tone: 'good',
       announce: true,
+      head: `${upperFirst(app.match)} found!`,
+      lines: guessLines(app, state.flash, words),
     };
   }
   const hinted = hintedCards(state.hint, state.found).length;

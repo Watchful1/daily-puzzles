@@ -2,6 +2,7 @@ import type { IncomingChallenge } from '../../shared/api.ts';
 import { useFocusOnMount } from '../hooks/useFocusOnMount.ts';
 import { useApp } from '../hooks/useApp.ts';
 import { useLook } from '../hooks/useLook.ts';
+import { chooseTimerHidden, useTimerHidden } from '../hooks/useTimerHidden.ts';
 import { lookKitById, useKit } from '../kit.ts';
 import { useViewport } from '../hooks/useViewport.ts';
 import { incomingReadyLine } from '../logic/challenges.ts';
@@ -11,6 +12,7 @@ import { asDealt } from '../logic/looks.ts';
 import { Button } from './Button.tsx';
 import { ItemView } from './ItemView.tsx';
 import { MuteButton } from './MuteButton.tsx';
+import { EyeIcon } from './TimerDisplay.tsx';
 import { LookSwitch } from './LookSwitch.tsx';
 
 type ReadyScreenProps = {
@@ -83,6 +85,7 @@ export const ReadyScreen = ({
   const kit = useKit();
   const { look } = useLook();
   const { height } = useViewport();
+  const timerHidden = useTimerHidden();
   const challengeLine = incomingReadyLine(challengedBy);
   const notes =
     (loggedOut || unrankedTime !== null ? 1 : 0) +
@@ -160,7 +163,13 @@ export const ReadyScreen = ({
 
       {Hero !== undefined && showHero && <Hero height={HERO_HEIGHT} />}
       {showDefinition && (
-        <p className="text-center text-sm">{ternDefinition(app, look.nouns)}</p>
+        <p className="text-center text-sm">
+          {ternDefinition(app, look.nouns)
+            .split('**')
+            .map((part, i) =>
+              i % 2 === 1 ? <strong key={i}>{part}</strong> : part
+            )}
+        </p>
       )}
       {showExample && (
         <div
@@ -242,7 +251,18 @@ export const ReadyScreen = ({
           {isCurrent && streak > 0 && (
             <span className="font-bold text-ink">Streak {streak}. </span>
           )}
-          The timer starts when you press Play and keeps running if you leave.
+          The timer starts when you press Play and keeps running if you leave.{' '}
+          <button
+            type="button"
+            aria-pressed={timerHidden}
+            className="inline-flex cursor-pointer items-center gap-1 font-semibold whitespace-nowrap text-ink underline underline-offset-2"
+            onClick={() => chooseTimerHidden(!timerHidden)}
+          >
+            <span className="text-sm leading-none">
+              <EyeIcon crossed={timerHidden} />
+            </span>
+            {timerHidden ? 'Timer hidden. Show it' : 'Hide the timer'}
+          </button>
         </p>
       </div>
     </div>

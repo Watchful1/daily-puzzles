@@ -244,6 +244,6 @@ void test("valueName reads an item's value for each property", () => {
 void test('the ready screen definition uses the app\x27s word', () => {
   assert.equal(
     ternDefinition(PATCHWORK, 'cards'),
-    'Twelve cards hide six rows. A row is three cards that are all the same or all different in every property.'
+    'Twelve cards hide six rows. A row is three cards that are **all the same or all different** in every property.'
   );
 });

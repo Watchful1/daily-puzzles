@@ -1,8 +1,9 @@
 // How three items relate on one property: all the same, all different, or two and one. The
 // game's rule in words, for the status line and the walkthrough's coach.
+import type { AppInfo } from '../../shared/apps.ts';
 import type { Card } from '../../shared/cards.ts';
 import type { Look, Property } from './looks.ts';
-import { propertyValue, valueName } from './looks.ts';
+import { propertyValue, shownProperties, valueName } from './looks.ts';
 import type { Palette } from './palette.ts';
 
 export type Cards3 = readonly [Card, Card, Card];
@@ -47,3 +48,46 @@ export const mixedText = (
   const plural = property === 'shape' && look.pluralShapes ? 's' : '';
   return `two ${pair}${plural}, one ${single}`;
 };
+
+/**
+ * One line about one property. `relation` is how the three items relate on it when the line
+ * says so, drawn as a label so that "same" and "different" cannot be mistaken for each other:
+ * why it fits a match ("Colour", same, "all teal"; "Shape", different, "one of each"), why it
+ * breaks a guess ("Colour", "two red, one teal"), or what two items say about the third
+ * ("Colour", "red + teal → gold").
+ */
+export type PropertyLine = {
+  label: string;
+  relation: 'same' | 'different' | null;
+  text: string;
+  kind: 'pass' | 'fail' | 'clue';
+};
+
+/** Three items checked one property at a time: same, different, or "two red, one teal". */
+export const checkLines = (
+  app: AppInfo,
+  cards: Cards3,
+  look: Look,
+  palette: Palette
+): PropertyLine[] =>
+  shownProperties(app).map((property): PropertyLine => {
+    const label = look.labels[property];
+    const relation = relationOf(cards, property);
+    if (relation === 'mixed') {
+      return {
+        label,
+        relation: null,
+        text: mixedText(cards, property, look, palette),
+        kind: 'fail',
+      };
+    }
+    return {
+      label,
+      relation,
+      text:
+        relation === 'same'
+          ? `all ${valueName(look, cards[0], property, palette)}`
+          : 'one of each',
+      kind: 'pass',
+    };
+  });

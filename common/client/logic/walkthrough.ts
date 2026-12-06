@@ -22,7 +22,12 @@ import type { Look, Property } from './looks.ts';
 import { propertyValue, shownProperties, valueName } from './looks.ts';
 import type { Palette } from './palette.ts';
 import type { Cards3 } from './relations.ts';
-import { mixedText, relationOf } from './relations.ts';
+import type { PropertyLine } from './relations.ts';
+import {
+  checkLines as propertyLines,
+  mixedText,
+  relationOf,
+} from './relations.ts';
 
 /**
  * The items in the order they are dealt. Every item has the first value of the number property,
@@ -133,19 +138,7 @@ export const hintMore = (stage: number, state: GameState): Hint | null => {
   return tern === undefined ? null : { tern, shown: 1 };
 };
 
-/**
- * One line about one property. `relation` is how the three items relate on it when the line
- * says so, drawn as a label so that "same" and "different" cannot be mistaken for each other:
- * why it fits a match ("Colour", same, "all teal"; "Shape", different, "one of each"), why it
- * breaks a guess ("Colour", "two red, one teal"), or what two items say about the third
- * ("Colour", "red + teal → gold").
- */
-export type CoachLine = {
-  label: string;
-  relation: 'same' | 'different' | null;
-  text: string;
-  kind: 'pass' | 'fail' | 'clue';
-};
+export type CoachLine = PropertyLine;
 
 type Talk = {
   tone: 'info' | 'good' | 'bad';
@@ -208,28 +201,7 @@ const checkLines = (
   { app, look, palette }: CoachWords
 ): CoachLine[] => {
   const items = three(cards);
-  if (items === null) return [];
-  return shownProperties(app).map((property): CoachLine => {
-    const label = look.labels[property];
-    const relation = relationOf(items, property);
-    if (relation === 'mixed') {
-      return {
-        label,
-        relation: null,
-        text: mixedText(items, property, look, palette),
-        kind: 'fail',
-      };
-    }
-    return {
-      label,
-      relation,
-      text:
-        relation === 'same'
-          ? `all ${valueName(look, items[0], property, palette)}`
-          : 'one of each',
-      kind: 'pass',
-    };
-  });
+  return items === null ? [] : propertyLines(app, items, look, palette);
 };
 
 /** What two items of a match say about the third: "both diamond → diamond", "red + teal → gold". */

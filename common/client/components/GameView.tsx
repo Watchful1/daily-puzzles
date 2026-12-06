@@ -40,6 +40,12 @@ const TONES: Record<StatusMessage['tone'], string> = {
   bad: 'text-bad',
 };
 
+/** "Same" is a filled label and "different" an outlined one, so the two never look alike. */
+const RELATIONS = {
+  same: 'border-accent bg-accent text-accent-ink',
+  different: 'border-ink bg-transparent text-ink',
+};
+
 type PlayAreaProps = {
   state: GameState;
   onTap: (card: CardId) => void;
@@ -108,6 +114,9 @@ export const GameView = ({
   const foundCount = Math.min(state.found.length, TERNS_PER_BOARD);
   // Four buttons leave no room for the count in the narrowest view; the play area shows it too.
   const crowded = hint !== undefined && headerAction !== undefined;
+  // A guess is shown one property at a time, as the walkthrough shows it.
+  const lines = status.lines ?? [];
+  const verdict = lines.length > 0 && status.head !== undefined;
 
   return (
     <div className="flex h-full flex-col gap-0.5 p-2">
@@ -115,7 +124,7 @@ export const GameView = ({
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="sr-only text-lg font-extrabold tracking-tight outline-none min-[400px]:not-sr-only"
+          className="sr-only text-lg font-extrabold tracking-tight whitespace-nowrap outline-none min-[520px]:not-sr-only"
         >
           {title}
         </h1>
@@ -146,7 +155,10 @@ export const GameView = ({
               <span aria-hidden="true" className="text-lg leading-none">
                 ?
               </span>
-              <span className="hidden min-[480px]:inline" aria-hidden="true">
+              <span
+                className="hidden whitespace-nowrap min-[640px]:inline"
+                aria-hidden="true"
+              >
                 How to play
               </span>
             </span>
@@ -156,9 +168,33 @@ export const GameView = ({
 
       {banner}
 
-      <div className="flex min-h-5 items-center justify-center gap-2">
+      <div className="flex min-h-10 items-center justify-center gap-2 min-[560px]:min-h-5 [@media(max-height:399px)]:min-h-5">
+        {verdict && (
+          <p
+            aria-hidden="true"
+            className="flex flex-wrap items-baseline justify-center gap-x-3 text-sm leading-5 [@media(max-height:399px)]:hidden"
+          >
+            <span className={`font-bold ${TONES[status.tone]}`}>
+              {status.head}
+            </span>
+            {lines.map((line) => (
+              <span key={line.label} className="whitespace-nowrap">
+                <span className="text-muted">{line.label}</span>{' '}
+                {line.relation === null ? (
+                  <span className="font-bold text-bad">{line.text} ✗</span>
+                ) : (
+                  <span
+                    className={`inline-block rounded border px-1 align-[0.08em] text-[0.625rem] leading-[1.3] font-bold tracking-wide uppercase ${RELATIONS[line.relation]}`}
+                  >
+                    {line.relation}
+                  </span>
+                )}
+              </span>
+            ))}
+          </p>
+        )}
         <p
-          className={`text-center text-sm font-semibold ${TONES[status.tone]}`}
+          className={`text-center text-sm font-semibold ${TONES[status.tone]} ${verdict ? '[@media(min-height:400px)]:hidden' : ''}`}
         >
           {status.text}
         </p>

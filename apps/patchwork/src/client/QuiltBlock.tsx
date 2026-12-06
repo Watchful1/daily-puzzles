@@ -72,7 +72,7 @@ const SCALES: readonly (readonly [x: number, y: number, light: boolean])[] = [
 
 const GINGHAM_SIZE = 24;
 
-const THREAD = 3.1;
+const THREAD = 2.2;
 const HOUNDSTOOTH_SIZE = 8 * THREAD;
 /** The light threads of a houndstooth: a 2/2 twill of four light and four coloured threads. */
 const HOUNDSTOOTH_CELLS: readonly (readonly [x: number, y: number])[] =
